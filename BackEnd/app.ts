@@ -16,6 +16,8 @@ import { quotationRouter } from './routes/quotationRoutes.ts';
 import { customerRouter } from './routes/customerRoutes.ts';
 import { commissionRouter } from './routes/commissionRoutes.ts';
 import { paymentRouter } from './routes/paymentRoutes.ts';
+import { shoppingProductRouter } from './routes/shoppingProductRoutes.ts';
+import { shoppingOrderRouter } from './routes/shoppingOrderRoutes.ts';
 import { testMySQLConnection } from '../DataBase/mysql.ts';
 
 export function createExpressApp() {
@@ -73,6 +75,8 @@ export function createExpressApp() {
   app.use('/api/customers', customerRouter);
   app.use('/api/commissions', commissionRouter);
   app.use('/api/payments', paymentRouter);
+  app.use('/api/shopping/products', shoppingProductRouter);
+  app.use('/api/shopping/orders', shoppingOrderRouter);
   app.use('/api/popups', quickPopupRouter);
   app.use('/api/agencies', agencyRouter);
   app.use('/api/blogs', blogRouter);

@@ -1,5 +1,7 @@
 import { User, Property, PropertyLocationCategory, PropertyLocationKind, Service, EducationOpportunity, HealthSpecialty, Quotation, QuickPopup, QuickPopupDisplayPage, QuickPopupStatus, BlogPost, DashboardStats, Agency, Customer, Commission, CommissionService, AgencyPayment, RoleDefinition } from '../types';
 import { SAMPLE_AGENCIES } from '../data/sampleAgencies';
+import type { ShoppingCatalog, ShoppingProduct, ShoppingProductCategory, ShoppingProductInput } from '../../../DataBase/models.ts';
+import type { ShoppingOrderDetails, ShoppingOrderInput, ShoppingOrdersData, ShoppingOrderStatus } from '../../../DataBase/models.ts';
 
 const API_BASE = '/api';
 type CustomerPayload = Omit<Customer, 'id' | 'createdAt' | 'updatedAt' | 'createdByUserId' | 'createdByName' | 'createdByEmail'>;
@@ -25,6 +27,50 @@ async function handleResponse<T>(res: Response): Promise<T> {
 }
 
 export const api = {
+  async getShoppingOrders(signal?: AbortSignal): Promise<ShoppingOrdersData> {
+    const res = await fetch(`${API_BASE}/shopping/orders`, { headers: getAuthHeaders(), signal });
+    return handleResponse(res);
+  },
+
+  async getShoppingOrder(id: string): Promise<ShoppingOrderDetails> {
+    const res = await fetch(`${API_BASE}/shopping/orders/${encodeURIComponent(id)}`, { headers: getAuthHeaders() });
+    return handleResponse(res);
+  },
+
+  async createShoppingOrder(input: ShoppingOrderInput): Promise<ShoppingOrderDetails> {
+    const res = await fetch(`${API_BASE}/shopping/orders`, {
+      method: 'POST', headers: getAuthHeaders(), body: JSON.stringify(input),
+    });
+    return handleResponse(res);
+  },
+
+  async updateShoppingOrderStatus(id: string, status: Exclude<ShoppingOrderStatus, 'Pending'>): Promise<ShoppingOrderDetails> {
+    const res = await fetch(`${API_BASE}/shopping/orders/${encodeURIComponent(id)}/status`, {
+      method: 'PUT', headers: getAuthHeaders(), body: JSON.stringify({ status }),
+    });
+    return handleResponse(res);
+  },
+
+  async getShoppingCatalog(signal?: AbortSignal): Promise<ShoppingCatalog> {
+    const res = await fetch(`${API_BASE}/shopping/products`, { headers: getAuthHeaders(), signal });
+    return handleResponse(res);
+  },
+
+  async createProductCategory(name: string): Promise<ShoppingProductCategory> {
+    const res = await fetch(`${API_BASE}/shopping/products/categories`, {
+      method: 'POST', headers: getAuthHeaders(), body: JSON.stringify({ name }),
+    });
+    return handleResponse(res);
+  },
+
+  async saveShoppingProduct(product: ShoppingProductInput, id?: string): Promise<ShoppingProduct> {
+    const path = id ? `/shopping/products/${encodeURIComponent(id)}` : '/shopping/products';
+    const res = await fetch(`${API_BASE}${path}`, {
+      method: id ? 'PUT' : 'POST', headers: getAuthHeaders(), body: JSON.stringify(product),
+    });
+    return handleResponse(res);
+  },
+
   // Authentication
   async login(email: string, password: string): Promise<{ token: string; user: User }> {
     const res = await fetch(`${API_BASE}/auth/login`, {
