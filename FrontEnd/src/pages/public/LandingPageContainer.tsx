@@ -13,6 +13,7 @@ import { ServicesPage } from './ServicesPage';
 import { HealthPage } from './HealthPage';
 import { OurStoryPage } from './OurStoryPage';
 import { AgenciesPage } from './AgenciesPage';
+import { ShopPage } from './ShopPage';
 import { PlaceholderPage } from '../../components/public/PlaceholderPage';
 import { PublicFooter } from '../../components/public/PublicFooter';
 import { PublicQuickPopup } from '../../components/public/PublicQuickPopup';
@@ -30,14 +31,20 @@ export type PublicPageKey =
   | 'education'
   | 'real-estate'
   | 'partners'
+  | 'shop'
   | 'service'
   | 'our-story'
   | 'blog'
   | 'contact';
 
+const publicPaths = { partners: '/partners', shop: '/shop' } as const;
+const getPublicPath = (page: PublicPageKey): string | undefined =>
+  page === 'partners' || page === 'shop' ? publicPaths[page] : undefined;
+
 const getPublicPage = (): PublicPageKey => {
   const path = window.location.pathname.replace(/\/$/, '');
   if (path === '/partners' || path === '/agencies') return 'partners';
+  if (path === '/shop') return 'shop';
   return window.history.state?.publicPage ?? 'home';
 };
 
@@ -65,9 +72,10 @@ export const LandingPageContainer: React.FC<LandingPageContainerProps> = ({
   useEffect(() => {
     const syncPublicPage = () => {
       const page = getPublicPage();
-      if (page === 'partners' && window.location.pathname !== '/partners') {
+      const path = getPublicPath(page);
+      if (path && window.location.pathname !== path) {
         const { search, hash } = window.location;
-        window.history.replaceState({ publicPage: page }, '', `/partners${search}${hash}`);
+        window.history.replaceState({ publicPage: page }, '', `${path}${search}${hash}`);
       }
       setSelectedProperty(null);
       setCurrentPage(page);
@@ -80,9 +88,10 @@ export const LandingPageContainer: React.FC<LandingPageContainerProps> = ({
   const handleNavigate = (page: string) => {
     const nextPage = (page === 'service' ? 'consulting' : page) as PublicPageKey;
     if (nextPage !== currentPage) {
-      if (nextPage === 'partners' || currentPage === 'partners') {
+      const nextPath = getPublicPath(nextPage);
+      if (nextPath || getPublicPath(currentPage)) {
         window.history.replaceState({ publicPage: currentPage }, '');
-        window.history.pushState({ publicPage: nextPage }, '', nextPage === 'partners' ? '/partners' : '/');
+        window.history.pushState({ publicPage: nextPage }, '', nextPath ?? '/');
       }
       setCurrentPage(nextPage);
     }
@@ -155,6 +164,8 @@ export const LandingPageContainer: React.FC<LandingPageContainerProps> = ({
             onNavigate={handleNavigate}
             onOpenPortal={onOpenPortal}
           />
+        ) : currentPage === 'shop' ? (
+          <ShopPage />
         ) : currentPage === 'contact' ? (
           <ContactPage
             onNavigateHome={() => handleNavigate('home')}
