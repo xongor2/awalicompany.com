@@ -8,6 +8,12 @@ import { authMiddleware, AuthenticatedRequest } from '../middleware/authMiddlewa
 export const shoppingProductRouter = Router();
 export const publicShopRouter = Router();
 
+const getProductGallery = asyncHandler(async (req, res) => {
+  const gallery = await shoppingCatalog.getGallery(req.params.id);
+  if (!gallery) return res.status(404).json({ error: 'Product not found.' });
+  return res.json(gallery);
+});
+
 publicShopRouter.get('/products', asyncHandler(async (_req, res) => {
   const { products, categories } = await shoppingCatalog.list();
   const catalog: PublicShopCatalog = {
@@ -16,6 +22,8 @@ publicShopRouter.get('/products', asyncHandler(async (_req, res) => {
   };
   return res.json(catalog);
 }));
+
+publicShopRouter.get('/products/:id/gallery', getProductGallery);
 
 shoppingProductRouter.use(authMiddleware);
 shoppingProductRouter.use((req: AuthenticatedRequest, res, next) => {
@@ -70,11 +78,7 @@ function parseProduct(body: Record<string, unknown>, editing: boolean): Shopping
 
 shoppingProductRouter.get('/', asyncHandler(async (_req, res) => res.json(await shoppingCatalog.list())));
 
-shoppingProductRouter.get('/:id/gallery', asyncHandler(async (req, res) => {
-  const gallery = await shoppingCatalog.getGallery(req.params.id);
-  if (!gallery) return res.status(404).json({ error: 'Product not found.' });
-  return res.json(gallery);
-}));
+shoppingProductRouter.get('/:id/gallery', getProductGallery);
 
 shoppingProductRouter.post('/categories', asyncHandler(async (req, res) => {
   const name = text(req.body?.name);
