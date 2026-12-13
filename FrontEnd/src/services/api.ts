@@ -61,6 +61,11 @@ export const api = {
     return handleResponse(res);
   },
 
+  async getPublicProductGallery(id: string, signal?: AbortSignal): Promise<string[]> {
+    const res = await fetch(`${API_BASE}/shop/products/${encodeURIComponent(id)}/gallery`, { signal });
+    return handleResponse(res);
+  },
+
   async getProductGallery(id: string, signal?: AbortSignal): Promise<string[]> {
     const res = await fetch(`${API_BASE}/shopping/products/${encodeURIComponent(id)}/gallery`, { headers: getAuthHeaders(), signal });
     return handleResponse(res);

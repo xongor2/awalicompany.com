@@ -1,8 +1,11 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Package, ShoppingBag } from 'lucide-react';
 import type { PublicShopCatalog } from '../../../../DataBase/models.ts';
+import { Button } from '../../components/ui/Button';
 import { useLanguage } from '../../context/LanguageContext';
 import { api } from '../../services/api';
+
+const ShopProductDetails = lazy(() => import('./ShopProductDetails'));
 
 type CatalogState =
   | { status: 'loading' }
@@ -14,6 +17,7 @@ export function ShopPage() {
   const [state, setState] = useState<CatalogState>({ status: 'loading' });
   const [categoryId, setCategoryId] = useState('');
   const [attempt, setAttempt] = useState(0);
+  const [selectedProduct, setSelectedProduct] = useState<PublicShopCatalog['products'][number] | null>(null);
 
   useEffect(() => {
     const request = new AbortController();
@@ -110,17 +114,34 @@ export function ShopPage() {
                   )}
                   <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-5">
                     <span className="text-xl font-bold tabular-nums">{priceFormatter.format(product.price)}</span>
-                    <span className={`text-xs font-semibold ${product.inStock
-                      ? 'text-emerald-700 dark:text-emerald-300'
-                      : 'text-[#5F667A] dark:text-[#AEB4C7]'}`}>
-                      {product.inStock ? 'In stock' : 'Out of stock'}
-                    </span>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      className="shrink-0 whitespace-nowrap"
+                      aria-haspopup="dialog"
+                      aria-label={`View Product: ${product.name}`}
+                      onClick={() => setSelectedProduct(product)}
+                    >
+                      View Product
+                    </Button>
                   </div>
                 </div>
               </article>
             </li>
           ))}
         </ul>
+      )}
+      {selectedProduct && (
+        <Suspense fallback={null}>
+          <ShopProductDetails
+            key={selectedProduct.id}
+            product={selectedProduct}
+            category={categoryNames.get(selectedProduct.categoryId)}
+            formattedPrice={priceFormatter.format(selectedProduct.price)}
+            onClose={() => setSelectedProduct(null)}
+          />
+        </Suspense>
       )}
     </section>
   );
