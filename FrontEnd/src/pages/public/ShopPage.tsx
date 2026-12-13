@@ -1,41 +1,27 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { Package, ShoppingBag } from 'lucide-react';
 import type { PublicShopCatalog } from '../../../../DataBase/models.ts';
 import { Button } from '../../components/ui/Button';
 import { useLanguage } from '../../context/LanguageContext';
-import { api } from '../../services/api';
+import type { ShopCart } from './useShopCart';
+import { useShopCatalog } from './useShopCatalog';
 
 const ShopProductDetails = lazy(() => import('./ShopProductDetails'));
+interface ShopPageProps {
+  shopCart: ShopCart;
+  onOpenCart: () => void;
+}
 
-type CatalogState =
-  | { status: 'loading' }
-  | { status: 'error' }
-  | { status: 'ready'; catalog: PublicShopCatalog };
-
-export function ShopPage() {
+export function ShopPage({ shopCart, onOpenCart }: ShopPageProps) {
   const { language, t } = useLanguage();
-  const [state, setState] = useState<CatalogState>({ status: 'loading' });
+  const { state, retry } = useShopCatalog();
   const [categoryId, setCategoryId] = useState('');
-  const [attempt, setAttempt] = useState(0);
   const [selectedProduct, setSelectedProduct] = useState<PublicShopCatalog['products'][number] | null>(null);
-
-  useEffect(() => {
-    const request = new AbortController();
-    api.getPublicShopCatalog(request.signal)
-      .then(catalog => {
-        if (!request.signal.aborted) setState({ status: 'ready', catalog });
-      })
-      .catch(() => {
-        if (!request.signal.aborted) setState({ status: 'error' });
-      });
-    return () => request.abort();
-  }, [attempt]);
 
   const catalog = state.status === 'ready' ? state.catalog : undefined;
   const products = catalog?.products.filter(product => !categoryId || product.categoryId === categoryId) ?? [];
   const categoryNames = new Map(catalog?.categories.map(category => [category.id, category.name]));
   const priceFormatter = new Intl.NumberFormat(language, { style: 'currency', currency: 'USD', currencyDisplay: 'narrowSymbol' });
-
   return (
     <section className="mx-auto max-w-[1440px] px-4 py-10 sm:px-8 sm:py-14 lg:px-12">
       <div className="mb-8 flex flex-wrap items-end justify-between gap-5">
@@ -66,10 +52,7 @@ export function ShopPage() {
           <p role="alert" className="font-semibold">Products couldn’t be loaded.</p>
           <button
             type="button"
-            onClick={() => {
-              setState({ status: 'loading' });
-              setAttempt(previous => previous + 1);
-            }}
+            onClick={retry}
             className="mt-4 rounded-lg bg-[#151A46] px-4 py-2 text-sm font-semibold text-white hover:bg-[#252B5C]"
           >
             Try again
@@ -139,6 +122,10 @@ export function ShopPage() {
             product={selectedProduct}
             category={categoryNames.get(selectedProduct.categoryId)}
             formattedPrice={priceFormatter.format(selectedProduct.price)}
+            quantityInCart={shopCart.cart.get(selectedProduct.id) ?? 0}
+            onAddToCart={quantity => shopCart.changeQuantity(selectedProduct.id, current =>
+              Math.min(current + quantity, selectedProduct.availableQuantity))}
+            onViewCart={onOpenCart}
             onClose={() => setSelectedProduct(null)}
           />
         </Suspense>

@@ -14,6 +14,8 @@ import { HealthPage } from './HealthPage';
 import { OurStoryPage } from './OurStoryPage';
 import { AgenciesPage } from './AgenciesPage';
 import { ShopPage } from './ShopPage';
+import { ShopCartPage } from './ShopCartPage';
+import { useShopCart } from './useShopCart';
 import { PlaceholderPage } from '../../components/public/PlaceholderPage';
 import { PublicFooter } from '../../components/public/PublicFooter';
 import { PublicQuickPopup } from '../../components/public/PublicQuickPopup';
@@ -32,19 +34,21 @@ export type PublicPageKey =
   | 'real-estate'
   | 'partners'
   | 'shop'
+  | 'cart'
   | 'service'
   | 'our-story'
   | 'blog'
   | 'contact';
 
-const publicPaths = { partners: '/partners', shop: '/shop' } as const;
+const publicPaths: Partial<Record<PublicPageKey, string>> = { partners: '/partners', shop: '/shop', cart: '/cart' };
 const getPublicPath = (page: PublicPageKey): string | undefined =>
-  page === 'partners' || page === 'shop' ? publicPaths[page] : undefined;
+  publicPaths[page];
 
 const getPublicPage = (): PublicPageKey => {
   const path = window.location.pathname.replace(/\/$/, '');
   if (path === '/partners' || path === '/agencies') return 'partners';
   if (path === '/shop') return 'shop';
+  if (path === '/cart') return 'cart';
   return window.history.state?.publicPage ?? 'home';
 };
 
@@ -68,6 +72,7 @@ export const LandingPageContainer: React.FC<LandingPageContainerProps> = ({
 }) => {
   const [currentPage, setCurrentPage] = useState(getPublicPage);
   const [selectedProperty, setSelectedProperty] = useState<Property | null>(null);
+  const shopCart = useShopCart();
 
   useEffect(() => {
     const syncPublicPage = () => {
@@ -109,6 +114,7 @@ export const LandingPageContainer: React.FC<LandingPageContainerProps> = ({
       {/* Public Header with Logo, Navigation Links, Sub-menu, and Portal Shortcut */}
       <PublicHeader
         currentPage={currentPage}
+        cartCount={shopCart.count}
         onNavigate={handleNavigate}
         onOpenPortal={onOpenPortal}
       />
@@ -165,7 +171,9 @@ export const LandingPageContainer: React.FC<LandingPageContainerProps> = ({
             onOpenPortal={onOpenPortal}
           />
         ) : currentPage === 'shop' ? (
-          <ShopPage />
+          <ShopPage shopCart={shopCart} onOpenCart={() => handleNavigate('cart')} />
+        ) : currentPage === 'cart' ? (
+          <ShopCartPage shopCart={shopCart} onBackToShop={() => handleNavigate('shop')} />
         ) : currentPage === 'contact' ? (
           <ContactPage
             onNavigateHome={() => handleNavigate('home')}

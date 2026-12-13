@@ -18,6 +18,7 @@ import {
   Mail,
   ShieldCheck,
   ShoppingBag,
+  ShoppingCart,
   Facebook,
   Instagram,
   Check,
@@ -105,12 +106,14 @@ export const LANGUAGES: LanguageItem[] = [
 
 export interface PublicHeaderProps {
   currentPage: string;
+  cartCount: number;
   onNavigate: (page: string) => void;
   onOpenPortal: () => void;
 }
 
 export const PublicHeader: React.FC<PublicHeaderProps> = ({
   currentPage,
+  cartCount,
   onNavigate,
   onOpenPortal,
 }) => {
@@ -159,10 +162,10 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
     setIsServicesOpen(open => !open);
   };
 
-  const handleShopClick = (event: React.MouseEvent<HTMLAnchorElement>) => {
+  const handleCommerceLink = (event: React.MouseEvent<HTMLAnchorElement>, page: 'shop' | 'cart') => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    handleNavClick('shop');
+    handleNavClick(page);
   };
 
   const isAboutActive = ['our-story', 'blog', 'contact', 'about-us'].includes(currentPage);
@@ -331,7 +334,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
 
           <a
             href="/shop"
-            onClick={handleShopClick}
+            onClick={event => handleCommerceLink(event, 'shop')}
             aria-current={currentPage === 'shop' ? 'page' : undefined}
             className={`inline-flex items-center gap-2 transition-colors py-1.5 border-b-2 ${
               currentPage === 'shop'
@@ -426,8 +429,23 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
           </div>
         </nav>
 
-        {/* Right Zone: Actions (Portal Access & Theme toggle) */}
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-1 sm:gap-3">
+          <a
+            href="/cart"
+            onClick={event => handleCommerceLink(event, 'cart')}
+            aria-label={`Cart (${cartCount})`}
+            aria-current={currentPage === 'cart' ? 'page' : undefined}
+            className={`relative grid size-10 shrink-0 place-items-center rounded-xl transition-colors hover:bg-[#FFF1E6] focus-visible:outline-2 focus-visible:outline-[#FF7817] dark:hover:bg-[#252B5C] ${currentPage === 'cart'
+              ? 'bg-[#FFF1E6] text-[#A84100] dark:bg-[#FF7817]/20 dark:text-[#FFB680]'
+              : 'text-[#151A46] dark:text-[#D9DDE8]'}`}
+          >
+            <ShoppingCart aria-hidden="true" className="size-5" />
+            {cartCount > 0 && (
+              <span aria-hidden="true" className="absolute -end-0.5 -top-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-[#B84A00] px-1 text-[10px] font-bold leading-none text-white ring-2 ring-white dark:bg-[#E66606] dark:ring-[#0B1030]">
+                {cartCount > 99 ? '99+' : cartCount}
+              </span>
+            )}
+          </a>
           {/* Theme switch button */}
           <button
             type="button"
@@ -511,7 +529,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
 
             <a
               href="/shop"
-              onClick={handleShopClick}
+              onClick={event => handleCommerceLink(event, 'shop')}
               aria-current={currentPage === 'shop' ? 'page' : undefined}
               className={`inline-flex items-center gap-2.5 text-left py-2 text-sm font-semibold transition-colors ${
                 currentPage === 'shop' ? 'text-[#FF7817]' : 'text-[#4B5368] dark:text-[#D9DDE8]'
