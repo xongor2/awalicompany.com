@@ -81,17 +81,17 @@ export function ShopPage() {
           {products.map(product => (
             <li key={product.id}>
               <article className="flex h-full flex-col overflow-hidden rounded-2xl border border-[#E2E6EF] bg-white shadow-sm dark:border-[#202754] dark:bg-[#101537]">
-                <div className="aspect-[4/3] bg-[#F0F2F7] dark:bg-[#1B2147]">
+                <div className="relative aspect-square shrink-0 overflow-hidden bg-[#F0F2F7] dark:bg-[#1B2147]">
                   {product.thumbnail ? (
                     <img
                       src={product.thumbnail}
                       alt=""
                       loading="lazy"
                       decoding="async"
-                      className="size-full object-contain"
+                      className="absolute inset-0 size-full object-cover"
                     />
                   ) : (
-                    <div className="grid size-full place-items-center text-[#8A90A2]">
+                    <div className="absolute inset-0 grid place-items-center text-[#8A90A2]">
                       <Package aria-hidden="true" className="size-10" />
                     </div>
                   )}
