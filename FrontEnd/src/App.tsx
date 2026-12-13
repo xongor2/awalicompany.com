@@ -15,6 +15,7 @@ import { ServicesListPage } from './pages/services/ServicesListPage';
 import { ShoppingPage } from './pages/shopping/ShoppingPage';
 import { ProductsPage } from './pages/shopping/ProductsPage';
 import { OrdersPage } from './pages/shopping/OrdersPage';
+import { MyOrdersPage } from './pages/shopping/MyOrdersPage';
 import { shoppingSections } from './pages/shopping/shoppingSections';
 import { QuotationsPage } from './pages/quotations/QuotationsPage';
 import { BlogsListPage } from './pages/blogs/BlogsListPage';
@@ -318,7 +319,8 @@ const MainApplication: React.FC = () => {
 
       {currentSection === 'shopping-products' && <ProductsPage />}
       {currentSection === 'shopping-orders' && <OrdersPage />}
-      {currentShoppingPage && currentSection !== 'shopping-products' && currentSection !== 'shopping-orders' && (
+      {currentSection === 'shopping-my-orders' && <MyOrdersPage />}
+      {currentShoppingPage && currentSection === 'shopping' && (
         <ShoppingPage section={currentShoppingPage.id} />
       )}
 

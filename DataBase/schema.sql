@@ -572,3 +572,17 @@ CREATE TABLE IF NOT EXISTS shopping_order_items (
   CONSTRAINT fk_shopping_item_order FOREIGN KEY (order_id) REFERENCES shopping_orders (id),
   CONSTRAINT fk_shopping_item_product FOREIGN KEY (product_id) REFERENCES shopping_products (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS shopping_order_notifications (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  order_id VARCHAR(64) NOT NULL,
+  user_id VARCHAR(64) NOT NULL,
+  event_type ENUM('OrderPlaced', 'OrderCompleted') NOT NULL,
+  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  read_at DATETIME(3) NULL,
+  UNIQUE KEY uq_shopping_notice_event (order_id, user_id, event_type),
+  INDEX idx_shopping_notice_inbox (user_id, id),
+  INDEX idx_shopping_notice_unread (user_id, read_at),
+  CONSTRAINT fk_shopping_notice_order FOREIGN KEY (order_id) REFERENCES shopping_orders (id) ON DELETE CASCADE,
+  CONSTRAINT fk_shopping_notice_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

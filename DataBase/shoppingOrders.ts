@@ -69,8 +69,18 @@ async function getDetails(id: string): Promise<ShoppingOrderDetails | null> {
   };
 }
 
+// Checkout orders stay attached to the account that placed them. Staff-entered orders use the customer email.
+const customerOrderScope = '((checkout_details IS NOT NULL AND created_by_user_id = ?) OR (checkout_details IS NULL AND customer_email = ?))';
+
 export const shoppingOrders = {
   getDetails,
+
+  async listForCustomer(userId: string, email: string): Promise<ShoppingOrder[]> {
+    const orders = await query<OrderRow[]>(
+      `SELECT * FROM shopping_orders WHERE ${customerOrderScope} ORDER BY created_at DESC, id DESC`, [userId, email],
+    );
+    return orders.map(toOrder);
+  },
 
   async list(): Promise<ShoppingOrdersData> {
     const orders = await query<OrderRow[]>('SELECT * FROM shopping_orders ORDER BY created_at DESC, id DESC');
@@ -114,6 +124,8 @@ export const shoppingOrders = {
         await connection.execute('UPDATE shopping_orders SET total = ? WHERE id = ?',
           [(Number(totalCents) / 100).toFixed(2), input.id]);
         await connection.execute("INSERT INTO shopping_order_emails (order_id, order_status) VALUES (?, 'Pending')", [input.id]);
+        await connection.execute(`INSERT INTO shopping_order_notifications (order_id, user_id, event_type)
+          SELECT ?, id, 'OrderPlaced' FROM users WHERE role = 'Admin' AND status = 'Active'`, [input.id]);
       });
     } catch (error) {
       if (typeof error !== 'object' || error === null || !('code' in error) || error.code !== 'ER_DUP_ENTRY') throw error;
@@ -153,6 +165,10 @@ export const shoppingOrders = {
       await connection.execute('UPDATE shopping_orders SET status = ? WHERE id = ?', [status, id]);
       if (status === 'Completed' && order.customer_email) {
         await connection.execute("INSERT INTO shopping_order_emails (order_id, order_status) VALUES (?, 'Completed')", [id]);
+        await connection.execute(`INSERT INTO shopping_order_notifications (order_id, user_id, event_type)
+          SELECT ?, id, 'OrderCompleted' FROM users
+          WHERE CASE WHEN ? THEN id = ? ELSE email = ? END`,
+        [id, order.checkout_details !== null, order.created_by_user_id, order.customer_email]);
       }
       return true;
     });

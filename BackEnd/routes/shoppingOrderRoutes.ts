@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { shoppingOrders, ShoppingOrderError } from '../../DataBase/shoppingOrders.ts';
+import { shoppingOrderNotifications } from '../../DataBase/shoppingOrderNotifications.ts';
 import { mobileMoneyProviders, type ShopCheckoutDetails, type ShoppingOrderInput } from '../../DataBase/models.ts';
 import { asyncHandler } from '../middleware/asyncHandler.ts';
 import { authMiddleware, AuthenticatedRequest } from '../middleware/authMiddleware.ts';
@@ -7,7 +8,27 @@ import { isSingleEmail } from '../services/transactionalEmail.ts';
 
 export const shoppingOrderRouter = Router();
 export const shopCheckoutRouter = Router();
+export const shoppingOrderActivityRouter = Router();
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
+
+shoppingOrderActivityRouter.get('/notifications', authMiddleware, asyncHandler(async (req: AuthenticatedRequest, res) => {
+  res.set('Cache-Control', 'no-store');
+  return res.json(await shoppingOrderNotifications.list(req.user!.id, req.user!.role === 'Admin'));
+}));
+
+shoppingOrderActivityRouter.put('/notifications/:id/read', authMiddleware, asyncHandler(async (req: AuthenticatedRequest, res) => {
+  const id = Number(req.params.id);
+  if (!/^\d+$/.test(req.params.id) || !Number.isSafeInteger(id) || id < 1) {
+    return res.status(400).json({ error: 'Invalid notification.' });
+  }
+  await shoppingOrderNotifications.markRead(req.user!.id, id);
+  return res.sendStatus(204);
+}));
+
+shoppingOrderActivityRouter.get('/my-orders', authMiddleware, asyncHandler(async (req: AuthenticatedRequest, res) => {
+  res.set('Cache-Control', 'no-store');
+  return res.json(await shoppingOrders.listForCustomer(req.user!.id, req.user!.email));
+}));
 
 shoppingOrderRouter.use(authMiddleware);
 shoppingOrderRouter.use((req: AuthenticatedRequest, res, next) => {

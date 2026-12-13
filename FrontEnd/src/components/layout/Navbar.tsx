@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Menu, Bell, User as UserIcon, LogOut, Settings, Globe, ChevronDown, Check } from 'lucide-react';
+import { Menu, User as UserIcon, LogOut, Settings, Globe, ChevronDown, Check } from 'lucide-react';
 import { SearchInput } from '../ui/SearchInput';
 import { ThemeToggle } from '../common/ThemeToggle';
 import { Avatar } from '../ui/Avatar';
@@ -9,6 +9,8 @@ import { LanguageFlag, LANGUAGES } from '../public/PublicHeader';
 import { NavSection } from './Sidebar';
 import { shoppingSections } from '../../pages/shopping/shoppingSections';
 import type { ShoppingSection } from '../../pages/shopping/shoppingSections';
+import { OrderNotifications } from './OrderNotifications';
+import { canAccessSection } from '../../utils/pageAccess';
 
 interface NavbarProps {
   onMenuClick: () => void;
@@ -30,7 +32,6 @@ export const Navbar: React.FC<NavbarProps> = ({
   const { user, logout } = useAuth();
   const { language, setLanguage } = useLanguage();
   const [isProfileOpen, setIsProfileOpen] = useState(false);
-  const [hasNotifications] = useState(true);
   const [isLanguageOpen, setIsLanguageOpen] = useState(false);
   const languageRef = useRef<HTMLDivElement>(null);
   const selectedLang = LANGUAGES.find(l => l.code === language) || LANGUAGES[0];
@@ -171,17 +172,13 @@ export const Navbar: React.FC<NavbarProps> = ({
 
         <ThemeToggle />
 
-        {/* Notification Bell */}
-        <button
-          className="relative p-2 rounded-lg text-[#5F667A] hover:text-[#171A2B] hover:bg-[#EEF0F5] dark:text-[#D9DDE8] dark:hover:text-white dark:hover:bg-[#252B5C] transition-colors"
-          aria-label="Notifications"
-          title="Notifications"
-        >
-          <Bell className="w-5 h-5" />
-          {hasNotifications && (
-            <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-[#FF7817]" />
-          )}
-        </button>
+        {user && (
+          <OrderNotifications
+            key={user.id}
+            canOpenOrders={canAccessSection(user.pageAccess, 'shopping-orders')}
+            canOpenMyOrders={canAccessSection(user.pageAccess, 'shopping-my-orders')}
+          />
+        )}
 
         <div className="h-6 w-px bg-[#D9DDE8] dark:bg-[#252B5C] mx-1 hidden sm:block" />
 
