@@ -27,6 +27,11 @@ interface FAQItem {
   category: string;
 }
 
+const HEADQUARTERS_ADDRESS_LINE_1 = 'Hodan District, Taleex Road, 9th Floor No: 901,';
+const HEADQUARTERS_ADDRESS_LINE_2 = '(Orfane Tower) Mogadishu, Somalia';
+const HEADQUARTERS_ADDRESS = `${HEADQUARTERS_ADDRESS_LINE_1} ${HEADQUARTERS_ADDRESS_LINE_2}`;
+const HEADQUARTERS_MAP_QUERY = encodeURIComponent('Orfane Tower, Taleex Road, Hodan District, Mogadishu, Somalia');
+
 const FAQS: FAQItem[] = [
   {
     category: 'Customer Support',
@@ -38,7 +43,7 @@ const FAQS: FAQItem[] = [
     category: 'Office & Visiting',
     question: 'Where is your corporate headquarters located?',
     answer:
-      'Our main office is located along Maka Al Mukarama Road in Mogadishu, Somalia. We offer dedicated visitor parking and walk-in consultation desks from Saturday through Thursday, 8:00 AM – 6:00 PM.',
+      `Our main office is at ${HEADQUARTERS_ADDRESS}. We offer dedicated visitor parking and walk-in consultation desks from Saturday through Thursday, 8:00 AM – 6:00 PM.`,
   },
   {
     category: 'Consultation & Appointments',
@@ -234,7 +239,8 @@ export const ContactPage: React.FC<ContactPageProps> = ({ onNavigateHome, onNavi
                     Headquarters Office
                   </div>
                   <div className="font-heading text-base sm:text-lg font-bold text-[#171A2B] dark:text-white mt-1 tracking-tight">
-                    Maka Al Mukarama Road, Mogadishu, Somalia
+                    {HEADQUARTERS_ADDRESS_LINE_1}<br />
+                    {HEADQUARTERS_ADDRESS_LINE_2}
                   </div>
                   <p className="text-xs text-[#5F667A] dark:text-[#9FA8C7] mt-1.5 leading-relaxed">
                     Central business corridor with direct access to commercial centers.
@@ -317,7 +323,7 @@ export const ContactPage: React.FC<ContactPageProps> = ({ onNavigateHome, onNavi
                 </div>
                 <div>
                   <h4 className="font-heading text-sm font-bold text-[#151A46] dark:text-white">
-                    Maka Al Mukarama Headquarters
+                    Orfane Tower Headquarters
                   </h4>
                   <p className="text-xs text-[#707895] dark:text-[#95A0C0] mt-0.5 leading-relaxed">
                     Walk in anytime to meet our senior property brokers, educational advisors, and
@@ -343,7 +349,7 @@ export const ContactPage: React.FC<ContactPageProps> = ({ onNavigateHome, onNavi
                 </div>
                 <div>
                   <strong className="text-[#151A46] dark:text-slate-200">Location: </strong>
-                  Maka Al Mukarama Road, Mogadishu, Somalia
+                  {HEADQUARTERS_ADDRESS}
                 </div>
               </div>
             </div>
@@ -527,13 +533,12 @@ export const ContactPage: React.FC<ContactPageProps> = ({ onNavigateHome, onNavi
               Headquarters Location & Map
             </h2>
             <p className="text-sm text-[#666F8D] dark:text-[#A4ADC8] max-w-xl">
-              Conveniently located on Maka Al Mukarama Road, Mogadishu, Somalia. Find us easily with
-              frontage access and visitor parking.
+              {HEADQUARTERS_ADDRESS}
             </p>
           </div>
 
           <a
-            href="https://www.google.com/maps/search/?api=1&query=Maka+Al+Mukarama+Road+Mogadishu+Somalia"
+            href={`https://www.google.com/maps/search/?api=1&query=${HEADQUARTERS_MAP_QUERY}`}
             target="_blank"
             rel="noreferrer"
             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white dark:bg-[#12183F] border border-[#DFE4EE] dark:border-[#1E2554] text-xs font-bold text-[#151A46] dark:text-white hover:border-[#FF7817] transition-all shadow-xs self-start sm:self-auto cursor-pointer"
@@ -546,8 +551,8 @@ export const ContactPage: React.FC<ContactPageProps> = ({ onNavigateHome, onNavi
         {/* Interactive Google Map Embed Card */}
         <div className="relative rounded-3xl overflow-hidden border border-[#DFE4EE] dark:border-[#1E2554] shadow-xl bg-slate-100 dark:bg-[#111638] h-[450px] sm:h-[500px]">
           <iframe
-            title="AW Ali Company Headquarters, Maka Al Mukarama, Mogadishu, Somalia"
-            src="https://maps.google.com/maps?q=Maka+Al+Mukarama+Road,+Mogadishu,+Somalia&t=&z=15&ie=UTF8&iwloc=&output=embed"
+            title="AW Ali Company Headquarters, Orfane Tower, Mogadishu, Somalia"
+            src={`https://maps.google.com/maps?q=${HEADQUARTERS_MAP_QUERY}&z=15&output=embed`}
             className="w-full h-full border-0 filter saturate-105 contrast-105"
             loading="lazy"
             allowFullScreen
@@ -569,7 +574,7 @@ export const ContactPage: React.FC<ContactPageProps> = ({ onNavigateHome, onNavi
 
             <div className="text-xs text-[#4F5774] dark:text-[#CBD5E1] space-y-1.5 pt-2 border-t border-slate-100 dark:border-white/5">
               <p className="font-semibold text-[#151A46] dark:text-white">
-                Maka Al Mukarama Road, Mogadishu, Somalia
+                {HEADQUARTERS_ADDRESS}
               </p>
               <p className="text-[11px] text-[#7882A0] dark:text-slate-400">
                 Hotline: +252613295050 · Email: info@awalicompany.com

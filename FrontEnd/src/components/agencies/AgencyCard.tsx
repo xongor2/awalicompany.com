@@ -8,14 +8,6 @@ export interface AgencyCardProps {
 }
 
 export const AgencyCard: React.FC<AgencyCardProps> = ({ agency, onClick }) => {
-  // Format createdAt into "Month Year" (e.g., "May 2026")
-  const formatOnFileSince = (isoDate?: string): string => {
-    if (!isoDate) return 'May 2026';
-    const date = new Date(isoDate);
-    if (isNaN(date.getTime())) return 'May 2026';
-    return date.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
-  };
-
   const handleCardClick = (e: React.MouseEvent) => {
     // If user clicked directly on a link or button, don't trigger parent card action
     const target = e.target as HTMLElement;
@@ -170,20 +162,6 @@ export const AgencyCard: React.FC<AgencyCardProps> = ({ agency, onClick }) => {
         </div>
       </div>
 
-      <div>
-        {/* 6. Dashed light-gray divider line */}
-        <div className="border-b border-dashed border-gray-200 dark:border-[#202754] my-4" />
-
-        {/* 7. Footer row */}
-        <div className="flex items-center justify-between text-xs pt-1">
-          <span className="font-bold tracking-wider text-[#6B7280] dark:text-[#8A90A2] uppercase text-[11px] select-none">
-            ON FILE SINCE
-          </span>
-          <span className="font-semibold text-[#FF7817] text-xs">
-            {formatOnFileSince(agency.createdAt)}
-          </span>
-        </div>
-      </div>
     </article>
   );
 };

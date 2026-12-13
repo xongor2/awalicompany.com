@@ -3,6 +3,7 @@ import { Check, LayoutDashboard, Building2, ShieldCheck, Newspaper, Users, KeyRo
 import { Modal } from '../../components/ui/Modal';
 import { Button } from '../../components/ui/Button';
 import { RoleDefinition } from '../../types';
+import { shoppingChildren, shoppingHome } from '../shopping/shoppingSections';
 
 export const ROLE_PAGES = [
   { id: 'dashboard', label: 'Dashboard', description: 'Overview and reporting', icon: LayoutDashboard },
@@ -10,6 +11,8 @@ export const ROLE_PAGES = [
   { id: 'education', label: 'Education', description: 'Education programs and student records', icon: GraduationCap },
   { id: 'properties', label: 'Properties', description: 'Property listings and details', icon: Building2 },
   { id: 'services', label: 'Consulting', description: 'Consulting service management', icon: Handshake },
+  { ...shoppingHome, description: 'Shopping section access' },
+  ...shoppingChildren,
   { id: 'quotations', label: 'Quotations', description: 'Customer quotation management', icon: ScrollText },
   { id: 'agencies', label: 'Agencies', description: 'Partner agency directory', icon: ShieldCheck },
   { id: 'payments', label: 'Payments', description: 'Agency payment records', icon: CreditCard },

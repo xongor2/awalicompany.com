@@ -27,8 +27,10 @@ import { BrandLogo } from '../common/BrandLogo';
 import { Avatar } from '../ui/Avatar';
 import { useAuth } from '../../context/AuthContext';
 import { canAccessSection } from '../../utils/pageAccess';
+import { shoppingChildren, shoppingHome, shoppingSections } from '../../pages/shopping/shoppingSections';
+import type { ShoppingSection } from '../../pages/shopping/shoppingSections';
 
-export type NavSection = 'dashboard' | 'health' | 'education' | 'properties' | 'property-form' | 'countries' | 'cities' | 'services' | 'quotations' | 'agencies' | 'payments' | 'customers' | 'commissions' | 'invoices' | 'settings' | 'blogs' | 'quick-popup' | 'users' | 'roles' | 'profile';
+export type NavSection = 'dashboard' | 'health' | 'education' | 'properties' | 'property-form' | 'countries' | 'cities' | 'services' | ShoppingSection | 'quotations' | 'agencies' | 'payments' | 'customers' | 'commissions' | 'invoices' | 'settings' | 'blogs' | 'quick-popup' | 'users' | 'roles' | 'profile';
 
 interface SidebarProps {
   currentSection: NavSection;
@@ -45,16 +47,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
 }) => {
   const { user, logout } = useAuth();
   const isPropertySection = currentSection === 'properties' || currentSection === 'property-form' || currentSection === 'countries' || currentSection === 'cities';
+  const isShoppingSection = shoppingSections.some(section => section.id === currentSection);
   const isAgenciesSection = currentSection === 'agencies' || currentSection === 'payments' || currentSection === 'customers' || currentSection === 'commissions' || currentSection === 'invoices';
   const isSettingsSection = currentSection === 'settings' || currentSection === 'blogs' || currentSection === 'quick-popup' || currentSection === 'users' || currentSection === 'roles' || currentSection === 'profile';
-  const [expandedSection, setExpandedSection] = useState<'properties' | 'agencies' | 'settings' | null>(() => {
+  const [expandedSection, setExpandedSection] = useState<'properties' | 'shopping' | 'agencies' | 'settings' | null>(() => {
     if (isPropertySection) return 'properties';
+    if (isShoppingSection) return 'shopping';
     if (isAgenciesSection) return 'agencies';
     if (isSettingsSection) return 'settings';
     return null;
   });
   const isPropertiesExpanded = expandedSection === 'properties';
-  const isAgenciesExpanded = expandedSection === 'agencies';
   const isSettingsExpanded = expandedSection === 'settings';
   const pageAccess = user?.pageAccess ?? [];
   const canAccess = (section: NavSection) => canAccessSection(pageAccess, section);
@@ -62,6 +65,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
   useEffect(() => {
     if (isPropertySection) {
       setExpandedSection('properties');
+    } else if (isShoppingSection) {
+      setExpandedSection('shopping');
     } else if (isAgenciesSection) {
       setExpandedSection('agencies');
     } else if (isSettingsSection) {
@@ -69,7 +74,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
     } else {
       setExpandedSection(null);
     }
-  }, [isPropertySection, isAgenciesSection, isSettingsSection]);
+  }, [isPropertySection, isShoppingSection, isAgenciesSection, isSettingsSection]);
+
+  const visibleShoppingChildren = shoppingChildren.filter(child => canAccess(child.id));
 
   const agencyChildren = [
     { id: 'payments' as NavSection, label: 'Payments', icon: CreditCard },
@@ -92,10 +99,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
     { id: 'education' as NavSection, label: 'Education', icon: GraduationCap },
     { id: 'properties' as NavSection, label: 'Properties', icon: Building2 },
     { id: 'services' as NavSection, label: 'Consulting', icon: Handshake },
+    shoppingHome,
     { id: 'quotations' as NavSection, label: 'Quotations', icon: ScrollText },
     { id: 'agencies' as NavSection, label: 'Agencies', icon: ShieldCheck },
     { id: 'settings' as NavSection, label: 'Settings', icon: Settings },
   ].filter(item => {
+    if (item.id === 'shopping') return canAccess('shopping') || visibleShoppingChildren.length > 0;
     if (item.id === 'agencies') return canAccess('agencies') || agencyChildren.length > 0;
     if (item.id === 'settings') return canAccess('settings') || settingsChildren.length > 0;
     return canAccess(item.id);
@@ -125,15 +134,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
         {navItems.map((item) => {
           const Icon = item.icon;
           const isPropertiesItem = item.id === 'properties';
-          const isAgenciesItem = item.id === 'agencies';
           const isSettingsItem = item.id === 'settings';
+          const group = item.id === 'shopping'
+            ? { id: item.id, active: isShoppingSection, children: visibleShoppingChildren, label: 'Shopping' }
+            : item.id === 'agencies'
+              ? { id: item.id, active: isAgenciesSection, children: agencyChildren, label: 'agency' }
+              : null;
           const isActive = isPropertiesItem
             ? isPropertySection
-            : isAgenciesItem
-              ? isAgenciesSection
-            : isSettingsItem
-              ? isSettingsSection
-              : currentSection === item.id;
+            : isSettingsItem ? isSettingsSection : (group?.active ?? (currentSection === item.id));
 
           if (isPropertiesItem) {
             return (
@@ -185,14 +194,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
             );
           }
 
-          if (isAgenciesItem) {
+          if (group && (group.id === 'agencies' || group.children.length > 0)) {
+            const isExpanded = expandedSection === group.id;
             return (
               <div key={item.id}>
                 <div className={`flex items-center rounded-lg transition-all ${isActive ? 'bg-[#FF7817] shadow-md' : 'hover:bg-[#FFF1E6] dark:hover:bg-[#252B5C]/50'}`}>
                   <button
                     onClick={() => {
-                      setExpandedSection('agencies');
-                      handleNavClick(canAccess('agencies') ? 'agencies' : agencyChildren[0].id);
+                      setExpandedSection(group.id);
+                      const destination = canAccess(group.id) ? group.id : group.children[0]?.id;
+                      if (destination) handleNavClick(destination);
                     }}
                     className={`flex min-w-0 flex-1 items-center gap-3.5 px-3.5 py-3 text-sm font-medium cursor-pointer ${isActive ? 'text-white font-semibold' : 'text-[#171A2B] hover:text-[#E66606] dark:text-[#D9DDE8] dark:hover:text-white'}`}
                   >
@@ -201,24 +212,25 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   </button>
                   <button
                     type="button"
-                    onClick={() => setExpandedSection(open => open === 'agencies' ? null : 'agencies')}
+                    onClick={() => setExpandedSection(open => open === group.id ? null : group.id)}
                     className={`mr-1 rounded-md p-2 transition-colors cursor-pointer ${isActive ? 'text-white hover:bg-white/15' : 'text-[#5F667A] hover:text-[#E66606] dark:text-[#8A90A2] dark:hover:text-white'}`}
-                    aria-label={`${isAgenciesExpanded ? 'Collapse' : 'Expand'} agency pages`}
-                    aria-expanded={isAgenciesExpanded}
+                    aria-label={`${isExpanded ? 'Collapse' : 'Expand'} ${group.label} pages`}
+                    aria-expanded={isExpanded}
                   >
-                    <ChevronDown className={`h-4 w-4 transition-transform ${isAgenciesExpanded ? 'rotate-180' : ''}`} />
+                    <ChevronDown className={`h-4 w-4 transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
                   </button>
                 </div>
 
-                {isAgenciesExpanded && (
+                {isExpanded && (
                   <div className="ml-5 mt-1.5 space-y-1 border-l border-[#3A4070] pl-3">
-                    {agencyChildren.map(child => {
+                    {group.children.map(child => {
                       const ChildIcon = child.icon;
                       const isChildActive = currentSection === child.id;
                       return (
                         <button
                           key={child.id}
                           onClick={() => handleNavClick(child.id)}
+                          aria-current={isChildActive ? 'page' : undefined}
                           className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors cursor-pointer ${isChildActive ? 'bg-[#FF7817]/15 font-semibold text-[#E66606] dark:text-[#FF9A52]' : 'text-[#171A2B] hover:bg-[#FFF1E6] hover:text-[#E66606] dark:text-[#AEB4C7] dark:hover:bg-[#252B5C]/50 dark:hover:text-white'}`}
                         >
                           <ChildIcon className="h-4 w-4" />

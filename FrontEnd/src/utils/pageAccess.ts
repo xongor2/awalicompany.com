@@ -1,4 +1,5 @@
 import type { NavSection } from '../components/layout/Sidebar';
+import { shoppingSections } from '../pages/shopping/shoppingSections';
 
 const SECTION_PERMISSION: Partial<Record<NavSection, string>> = {
   'property-form': 'properties',
@@ -12,6 +13,7 @@ const PAGE_ORDER: NavSection[] = [
   'education',
   'properties',
   'services',
+  ...shoppingSections.map(page => page.id),
   'quotations',
   'agencies',
   'payments',
