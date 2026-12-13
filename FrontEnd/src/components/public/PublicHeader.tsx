@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { BrandLogo } from '../common/BrandLogo';
+import { ServicesMenu } from './ServicesMenu';
 import {
   ChevronDown,
   Menu,
@@ -9,10 +10,6 @@ import {
   Shield,
   ExternalLink,
   Home,
-  Building2,
-  Briefcase,
-  GraduationCap,
-  HeartPulse,
   Info,
   BookOpen,
   FileText,
@@ -121,7 +118,10 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
   const { language, setLanguage, t } = useLanguage();
   const [isAboutDropdownOpen, setIsAboutDropdownOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isServicesOpen, setIsServicesOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const desktopServicesRef = useRef<HTMLDivElement>(null);
+  const mobileServicesRef = useRef<HTMLDivElement>(null);
 
   // Language selector state
   const [isLanguageDropdownOpen, setIsLanguageDropdownOpen] = useState(false);
@@ -131,11 +131,15 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
   // Close dropdowns on outside click
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+      const target = event.target as Node;
+      if (dropdownRef.current && !dropdownRef.current.contains(target)) {
         setIsAboutDropdownOpen(false);
       }
-      if (languageDropdownRef.current && !languageDropdownRef.current.contains(event.target as Node)) {
+      if (languageDropdownRef.current && !languageDropdownRef.current.contains(target)) {
         setIsLanguageDropdownOpen(false);
+      }
+      if (!desktopServicesRef.current?.contains(target) && !mobileServicesRef.current?.contains(target)) {
+        setIsServicesOpen(false);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
@@ -145,8 +149,14 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
   const handleNavClick = (page: string) => {
     onNavigate(page);
     setIsAboutDropdownOpen(false);
+    setIsServicesOpen(false);
     setIsMobileMenuOpen(false);
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const toggleServices = () => {
+    setIsAboutDropdownOpen(false);
+    setIsServicesOpen(open => !open);
   };
 
   const handleShopClick = (event: React.MouseEvent<HTMLAnchorElement>) => {
@@ -295,61 +305,15 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
             <span>{t('nav.home')}</span>
           </button>
 
-          {/* 2 - Consulting */}
-          <button
-            type="button"
-            onClick={() => handleNavClick('consulting')}
-            className={`inline-flex items-center gap-2 transition-colors cursor-pointer py-1.5 border-b-2 ${
-              currentPage === 'consulting'
-                ? 'border-[#FF7817] text-[#FF7817]'
-                : 'border-transparent text-[#4B5368] dark:text-[#D9DDE8] hover:text-[#111638] dark:hover:text-white'
-            }`}
-          >
-            <Briefcase className="w-4 h-4 shrink-0" />
-            <span>{t('nav.consulting')}</span>
-          </button>
-
-          {/* 3 - Health */}
-          <button
-            type="button"
-            onClick={() => handleNavClick('health')}
-            className={`inline-flex items-center gap-2 transition-colors cursor-pointer py-1.5 border-b-2 ${
-              currentPage === 'health'
-                ? 'border-[#FF7817] text-[#FF7817]'
-                : 'border-transparent text-[#4B5368] dark:text-[#D9DDE8] hover:text-[#111638] dark:hover:text-white'
-            }`}
-          >
-            <HeartPulse className="w-4 h-4 shrink-0 text-[#FF7817]" />
-            <span>{t('nav.health')}</span>
-          </button>
-
-          {/* 4 - Education */}
-          <button
-            type="button"
-            onClick={() => handleNavClick('education')}
-            className={`inline-flex items-center gap-2 transition-colors cursor-pointer py-1.5 border-b-2 ${
-              currentPage === 'education'
-                ? 'border-[#FF7817] text-[#FF7817]'
-                : 'border-transparent text-[#4B5368] dark:text-[#D9DDE8] hover:text-[#111638] dark:hover:text-white'
-            }`}
-          >
-            <GraduationCap className="w-4 h-4 shrink-0" />
-            <span>{t('nav.education')}</span>
-          </button>
-
-          {/* 5 - Real Estate */}
-          <button
-            type="button"
-            onClick={() => handleNavClick('real-estate')}
-            className={`inline-flex items-center gap-2 transition-colors cursor-pointer py-1.5 border-b-2 ${
-              currentPage === 'real-estate'
-                ? 'border-[#FF7817] text-[#FF7817]'
-                : 'border-transparent text-[#4B5368] dark:text-[#D9DDE8] hover:text-[#111638] dark:hover:text-white'
-            }`}
-          >
-            <Building2 className="w-4 h-4 shrink-0" />
-            <span>{t('nav.realEstate')}</span>
-          </button>
+          <div ref={desktopServicesRef}>
+            <ServicesMenu
+              currentPage={currentPage}
+              isOpen={isServicesOpen}
+              onToggle={toggleServices}
+              onClose={() => setIsServicesOpen(false)}
+              onNavigate={handleNavClick}
+            />
+          </div>
 
           {/* 6 - Partners */}
           <button
@@ -384,7 +348,9 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
             <button
               type="button"
               onClick={() => setIsAboutDropdownOpen(!isAboutDropdownOpen)}
-              onMouseEnter={() => setIsAboutDropdownOpen(true)}
+              onMouseEnter={() => {
+                if (!isServicesOpen) setIsAboutDropdownOpen(true);
+              }}
               className={`inline-flex items-center gap-2 transition-colors cursor-pointer py-1.5 border-b-2 ${
                 isAboutActive
                   ? 'border-[#FF7817] text-[#FF7817]'
@@ -491,9 +457,13 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
           {/* Mobile Menu Hamburger button */}
           <button
             type="button"
-            onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+            onClick={() => {
+              setIsMobileMenuOpen(open => !open);
+              setIsServicesOpen(false);
+            }}
             className="lg:hidden p-2 rounded-xl text-[#171A2B] dark:text-white hover:bg-[#EEF1F7] dark:hover:bg-white/10 transition-colors"
             aria-label="Toggle mobile menu"
+            aria-expanded={isMobileMenuOpen}
           >
             {isMobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
           </button>
@@ -502,7 +472,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
 
       {/* Mobile Drawer Menu */}
       {isMobileMenuOpen && (
-        <div className="lg:hidden bg-white dark:bg-[#0B1030] border-b border-[#E2E6EF] dark:border-[#202754] px-6 py-5 space-y-4 animate-in fade-in duration-150">
+        <div className="max-h-[calc(100dvh-5rem)] overflow-y-auto lg:hidden bg-white dark:bg-[#0B1030] border-b border-[#E2E6EF] dark:border-[#202754] px-6 py-5 space-y-4 animate-in fade-in duration-150">
           <div className="flex flex-col space-y-2">
             {/* 1 - Home */}
             <button
@@ -516,53 +486,16 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
               <span>{t('nav.home')}</span>
             </button>
 
-            {/* 2 - Consulting */}
-            <button
-              type="button"
-              onClick={() => handleNavClick('consulting')}
-              className={`inline-flex items-center gap-2.5 text-left py-2 text-sm font-semibold transition-colors ${
-                currentPage === 'consulting' ? 'text-[#FF7817]' : 'text-[#4B5368] dark:text-[#D9DDE8]'
-              }`}
-            >
-              <Briefcase className="w-4 h-4 shrink-0" />
-              <span>{t('nav.consulting')}</span>
-            </button>
-
-            {/* 3 - Health */}
-            <button
-              type="button"
-              onClick={() => handleNavClick('health')}
-              className={`inline-flex items-center gap-2.5 text-left py-2 text-sm font-semibold transition-colors ${
-                currentPage === 'health' ? 'text-[#FF7817]' : 'text-[#4B5368] dark:text-[#D9DDE8]'
-              }`}
-            >
-              <HeartPulse className="w-4 h-4 shrink-0 text-[#FF7817]" />
-              <span>{t('nav.health')}</span>
-            </button>
-
-            {/* 4 - Education */}
-            <button
-              type="button"
-              onClick={() => handleNavClick('education')}
-              className={`inline-flex items-center gap-2.5 text-left py-2 text-sm font-semibold transition-colors ${
-                currentPage === 'education' ? 'text-[#FF7817]' : 'text-[#4B5368] dark:text-[#D9DDE8]'
-              }`}
-            >
-              <GraduationCap className="w-4 h-4 shrink-0" />
-              <span>{t('nav.education')}</span>
-            </button>
-
-            {/* 5 - Real Estate */}
-            <button
-              type="button"
-              onClick={() => handleNavClick('real-estate')}
-              className={`inline-flex items-center gap-2.5 text-left py-2 text-sm font-semibold transition-colors ${
-                currentPage === 'real-estate' ? 'text-[#FF7817]' : 'text-[#4B5368] dark:text-[#D9DDE8]'
-              }`}
-            >
-              <Building2 className="w-4 h-4 shrink-0" />
-              <span>{t('nav.realEstate')}</span>
-            </button>
+            <div ref={mobileServicesRef}>
+              <ServicesMenu
+                currentPage={currentPage}
+                isOpen={isServicesOpen}
+                mobile
+                onToggle={toggleServices}
+                onClose={() => setIsServicesOpen(false)}
+                onNavigate={handleNavClick}
+              />
+            </div>
 
             {/* 6 - Partners */}
             <button
