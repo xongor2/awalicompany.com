@@ -2,12 +2,17 @@ import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Package, X } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import type { PublicShopCatalog } from '../../../../DataBase/models.ts';
+import { Button } from '../../components/ui/Button';
 import { api } from '../../services/api';
+import { ShopQuantity } from './ShopQuantity';
 
 interface ShopProductDetailsProps {
   product: PublicShopCatalog['products'][number];
   category?: string;
   formattedPrice: string;
+  quantityInCart: number;
+  onAddToCart: (quantity: number) => void;
+  onViewCart: () => void;
   onClose: () => void;
 }
 
@@ -20,7 +25,7 @@ const slideVariants = {
 const slideButtonClass =
   'absolute top-1/2 z-10 grid size-11 -translate-y-1/2 place-items-center rounded-full border border-[#E2E6EF] bg-white/95 text-[#171A2B] shadow-sm transition-colors hover:bg-[#FFF1E6] focus-visible:outline-2 focus-visible:outline-[#FF7817] dark:border-[#343B6A] dark:bg-[#181E44] dark:text-white dark:hover:bg-[#252B5C]';
 
-export default function ShopProductDetails({ product, category, formattedPrice, onClose }: ShopProductDetailsProps) {
+export default function ShopProductDetails({ product, category, formattedPrice, quantityInCart, onAddToCart, onViewCart, onClose }: ShopProductDetailsProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const touchStart = useRef<{ x: number; y: number } | null>(null);
   const reduceMotion = useReducedMotion();
@@ -28,6 +33,8 @@ export default function ShopProductDetails({ product, category, formattedPrice, 
   const [galleryStatus, setGalleryStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [attempt, setAttempt] = useState(0);
   const [slide, setSlide] = useState({ index: 0, direction: 1 });
+  const [quantity, setQuantity] = useState(1);
+  const [addedQuantity, setAddedQuantity] = useState(0);
 
   useEffect(() => {
     const element = dialog.current;
@@ -50,6 +57,8 @@ export default function ShopProductDetails({ product, category, formattedPrice, 
   const images = [...new Set([...(product.thumbnail ? [product.thumbnail] : []), ...gallery])];
   const currentImage = images[slide.index];
   const hasMultipleImages = images.length > 1;
+  const remainingQuantity = Math.max(0, product.availableQuantity - quantityInCart);
+  const selectedQuantity = Math.min(quantity, remainingQuantity);
 
   function moveSlide(direction: number) {
     if (!hasMultipleImages) return;
@@ -199,6 +208,34 @@ export default function ShopProductDetails({ product, category, formattedPrice, 
             <p className="mt-6 whitespace-pre-line break-words leading-relaxed text-[#5F667A] dark:text-[#AEB4C7]">
               {product.description}
             </p>
+          )}
+          {product.inStock && (
+            <div className="mt-7 flex flex-wrap items-stretch gap-3">
+              <ShopQuantity label="Quantity to add" quantity={selectedQuantity} max={remainingQuantity} onChange={setQuantity} />
+              <Button
+                type="button"
+                variant="accent"
+                size="lg"
+                className="min-w-37 flex-1"
+                disabled={selectedQuantity === 0}
+                onClick={() => {
+                  onAddToCart(selectedQuantity);
+                  setAddedQuantity(selectedQuantity);
+                  setQuantity(1);
+                }}
+              >
+                Add to Cart
+              </Button>
+            </div>
+          )}
+          <p role="status" className="mt-2 text-sm text-[#5F667A] empty:mt-0 dark:text-[#AEB4C7]">
+            {addedQuantity > 0 && `Added ${addedQuantity} to your cart. `}
+            {product.inStock && remainingQuantity === 0 && 'All available units are in your cart.'}
+          </p>
+          {quantityInCart > 0 && (
+            <Button type="button" variant="secondary" className="mt-3" onClick={onViewCart}>
+              View Cart
+            </Button>
           )}
         </div>
       </div>

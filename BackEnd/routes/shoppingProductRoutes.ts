@@ -17,7 +17,11 @@ const getProductGallery = asyncHandler(async (req, res) => {
 publicShopRouter.get('/products', asyncHandler(async (_req, res) => {
   const { products, categories } = await shoppingCatalog.list();
   const catalog: PublicShopCatalog = {
-    products: products.map(({ stockQuantity, ...product }) => ({ ...product, inStock: stockQuantity > 0 })),
+    products: products.map(({ stockQuantity, ...product }) => ({
+      ...product,
+      inStock: stockQuantity > 0,
+      availableQuantity: stockQuantity,
+    })),
     categories,
   };
   return res.json(catalog);

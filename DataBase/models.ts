@@ -290,7 +290,7 @@ export interface ShoppingCatalog {
 }
 
 export interface PublicShopCatalog {
-  products: (Omit<ShoppingProduct, 'stockQuantity'> & { inStock: boolean })[];
+  products: (Omit<ShoppingProduct, 'stockQuantity'> & { inStock: boolean; availableQuantity: number })[];
   categories: ShoppingProductCategory[];
 }
 
