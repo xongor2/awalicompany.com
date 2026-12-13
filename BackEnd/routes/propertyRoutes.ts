@@ -9,7 +9,7 @@ export const propertyRouter = Router();
 propertyRouter.get('/', optionalAuth, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
   const { type, location, status, search, minPrice, maxPrice, buy_rent } = req.query;
 
-  const isAgencyPortal = req.query.portal === 'true' && req.user?.role === 'Agency';
+  const isAgencyPortal = req.query.portal === 'true' && req.user?.role === 'Partner';
   let properties = await db.getProperties(isAgencyPortal ? { createdByUserId: req.user!.id } : undefined);
 
   if (type && typeof type === 'string' && type !== 'All') {
@@ -57,9 +57,9 @@ propertyRouter.get('/:id', asyncHandler(async (req: Request, res: Response) => {
   return res.json(property);
 }));
 
-// POST /api/properties (Admin, Agent, or Agency)
+// POST /api/properties (Admin, Agent, or Partner)
 propertyRouter.post('/', authMiddleware, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
-  if (!req.user || !['Admin', 'Agent', 'Agency'].includes(req.user.role)) {
+  if (!req.user || !['Admin', 'Agent', 'Partner'].includes(req.user.role)) {
     return res.status(403).json({ error: 'Forbidden: This account cannot add properties.' });
   }
 
@@ -93,7 +93,7 @@ propertyRouter.post('/', authMiddleware, asyncHandler(async (req: AuthenticatedR
 
 // PUT /api/properties/:id
 propertyRouter.put('/:id', authMiddleware, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
-  if (!req.user || !['Admin', 'Agent', 'Agency'].includes(req.user.role)) {
+  if (!req.user || !['Admin', 'Agent', 'Partner'].includes(req.user.role)) {
     return res.status(403).json({ error: 'Forbidden: This account cannot update properties.' });
   }
 
@@ -101,7 +101,7 @@ propertyRouter.put('/:id', authMiddleware, asyncHandler(async (req: Authenticate
   if (!current) {
     return res.status(404).json({ error: 'Property not found.' });
   }
-  if (req.user.role === 'Agency' && current.created_by_user_id !== req.user.id) {
+  if (req.user.role === 'Partner' && current.created_by_user_id !== req.user.id) {
     return res.status(403).json({ error: 'Forbidden: You can only update properties you created.' });
   }
 
@@ -127,14 +127,14 @@ propertyRouter.put('/:id', authMiddleware, asyncHandler(async (req: Authenticate
 
 // DELETE /api/properties/:id
 propertyRouter.delete('/:id', authMiddleware, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
-  if (!req.user || !['Admin', 'Agency'].includes(req.user.role)) {
+  if (!req.user || !['Admin', 'Partner'].includes(req.user.role)) {
     return res.status(403).json({ error: 'Forbidden: This account cannot delete properties.' });
   }
   const current = await db.getPropertyById(req.params.id);
   if (!current) {
     return res.status(404).json({ error: 'Property not found.' });
   }
-  if (req.user.role === 'Agency' && current.created_by_user_id !== req.user.id) {
+  if (req.user.role === 'Partner' && current.created_by_user_id !== req.user.id) {
     return res.status(403).json({ error: 'Forbidden: You can only delete properties you created.' });
   }
 

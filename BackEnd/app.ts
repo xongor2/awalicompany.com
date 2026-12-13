@@ -78,7 +78,7 @@ export function createExpressApp() {
   app.use('/api/shopping/products', shoppingProductRouter);
   app.use('/api/shopping/orders', shoppingOrderRouter);
   app.use('/api/popups', quickPopupRouter);
-  app.use('/api/agencies', agencyRouter);
+  app.use(['/api/partners', '/api/agencies'], agencyRouter);
   app.use('/api/blogs', blogRouter);
   app.use('/api', userRouter); // mounts /api/users and /api/profile
   app.use('/api/roles', roleRouter);

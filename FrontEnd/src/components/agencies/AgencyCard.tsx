@@ -42,7 +42,7 @@ export const AgencyCard: React.FC<AgencyCardProps> = ({ agency, onClick }) => {
       onKeyDown={handleKeyDown}
       tabIndex={onClick ? 0 : undefined}
       role={onClick ? 'button' : 'article'}
-      aria-label={`${agency.name} — Agency in ${agency.city}, ${agency.country}`}
+      aria-label={`${agency.name} — Partner in ${agency.city}, ${agency.country}`}
       className={`group relative bg-white dark:bg-[#111638] rounded-[16px] border border-gray-200/80 dark:border-[#202754] p-6 sm:p-7 shadow-xs hover:shadow-md hover:-translate-y-1 transition-all duration-200 flex flex-col justify-between ${
         onClick ? 'cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7817]' : ''
       }`}
@@ -74,7 +74,7 @@ export const AgencyCard: React.FC<AgencyCardProps> = ({ agency, onClick }) => {
           {agency.verified && (
             <div
               className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#E3F1EB] border border-[#A9D3C0] text-[#1F7A55] text-[11px] font-bold tracking-wider uppercase select-none shrink-0"
-              title="Verified Agency"
+              title="Verified Partner"
             >
               <span className="w-1.5 h-1.5 rounded-full bg-[#1F7A55]" />
               <span>VERIFIED</span>
@@ -82,7 +82,7 @@ export const AgencyCard: React.FC<AgencyCardProps> = ({ agency, onClick }) => {
           )}
         </div>
 
-        {/* 2. Agency name */}
+        {/* 2. Partner name */}
         <h3 className="font-heading text-xl sm:text-2xl font-medium text-[#0F1F4D] dark:text-white mt-4 tracking-tight leading-snug group-hover:text-[#3B63E0] transition-colors">
           {agency.name}
         </h3>

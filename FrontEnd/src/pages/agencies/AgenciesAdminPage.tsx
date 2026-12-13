@@ -24,7 +24,7 @@ export const AgenciesAdminPage: React.FC = () => {
   const { showToast } = useToast();
   const { user } = useAuth();
   const isAdmin = user?.role === 'Admin';
-  const isAgencyUser = user?.role === 'Agency';
+  const isAgencyUser = user?.role === 'Partner';
   const [agencies, setAgencies] = useState<Agency[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -61,7 +61,7 @@ export const AgenciesAdminPage: React.FC = () => {
       const data = await api.getAgencies({ portal: isAgencyUser });
       setAgencies(data);
     } catch {
-      showToast('Failed to load agencies directory.', 'error');
+      showToast('Failed to load partners directory.', 'error');
     } finally {
       setIsLoading(false);
     }
@@ -148,11 +148,11 @@ export const AgenciesAdminPage: React.FC = () => {
       if (editingAgency) {
         const updated = await api.updateAgency(editingAgency.id, formState);
         setAgencies((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
-        showToast(`Agency "${updated.name}" updated successfully.`, 'success');
+        showToast(`Partner "${updated.name}" updated successfully.`, 'success');
       } else {
         const created = await api.createAgency(formState);
         setAgencies((prev) => [created, ...prev]);
-        showToast(`Agency "${created.name}" created successfully.`, 'success');
+        showToast(`Partner "${created.name}" created successfully.`, 'success');
       }
       setIsFormOpen(false);
     } catch (err: any) {
@@ -167,7 +167,7 @@ export const AgenciesAdminPage: React.FC = () => {
       const updated = await api.updateAgency(agency.id, { verified: !agency.verified });
       setAgencies((prev) => prev.map((a) => (a.id === updated.id ? updated : a)));
       showToast(
-        `Agency status updated: ${updated.verified ? 'Verified' : 'Pending Verification'}`,
+        `Partner status updated: ${updated.verified ? 'Verified' : 'Pending Verification'}`,
         'success'
       );
     } catch (err: any) {
@@ -181,10 +181,10 @@ export const AgenciesAdminPage: React.FC = () => {
       setIsDeleting(true);
       await api.deleteAgency(deleteTarget.id);
       setAgencies((prev) => prev.filter((a) => a.id !== deleteTarget.id));
-      showToast(`Agency "${deleteTarget.name}" deleted successfully.`, 'success');
+      showToast(`Partner "${deleteTarget.name}" deleted successfully.`, 'success');
       setDeleteTarget(null);
     } catch (err: any) {
-      showToast(err.message || 'Failed to delete agency.', 'error');
+      showToast(err.message || 'Failed to delete partner.', 'error');
     } finally {
       setIsDeleting(false);
     }
@@ -193,18 +193,18 @@ export const AgenciesAdminPage: React.FC = () => {
   return (
     <div className="space-y-6">
       <PageHeader
-        title={isAgencyUser ? 'Agency Profile' : 'Agencies Management'}
+        title={isAgencyUser ? 'Partner Profile' : 'Partners Management'}
         subtitle={isAgencyUser
-          ? 'Complete and maintain your public Agency profile.'
-          : 'Oversee verified international partner agencies, contact persons, and compliance credentials on file.'}
+          ? 'Complete and maintain your public Partner profile.'
+          : 'Oversee verified international partners, contact persons, and compliance credentials on file.'}
         action={(isAdmin || isAgencyUser) ? (
           <Button
             onClick={() => isAgencyUser && agencies[0] ? handleOpenEdit(agencies[0]) : handleOpenAdd()}
             leftIcon={isAgencyUser ? <Building2 className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
           >
             {isAgencyUser
-              ? (agencies[0] ? 'Edit Agency Profile' : 'Complete Agency Profile')
-              : 'Add Agency'}
+              ? (agencies[0] ? 'Edit Partner Profile' : 'Complete Partner Profile')
+              : 'Add Partner'}
           </Button>
         ) : undefined}
       />
@@ -243,13 +243,13 @@ export const AgenciesAdminPage: React.FC = () => {
         </div>
       </Card>
 
-      {/* Agencies Table */}
+      {/* Partners Table */}
       <Card className="overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs sm:text-sm">
             <thead>
               <tr className="border-b border-gray-100 dark:border-[#202754] bg-gray-50/70 dark:bg-[#151A46]/50 text-[#6B7280] font-semibold text-[11px] uppercase tracking-wider">
-                <th className="py-3.5 px-4">Agency</th>
+                <th className="py-3.5 px-4">Partner</th>
                 <th className="py-3.5 px-4">Location</th>
                 <th className="py-3.5 px-4">Primary Contact</th>
                 <th className="py-3.5 px-4">Status</th>
@@ -261,7 +261,7 @@ export const AgenciesAdminPage: React.FC = () => {
               {isLoading ? (
                 <tr>
                   <td colSpan={6} className="py-8 text-center text-[#6B7280]">
-                    Loading agencies...
+                    Loading partners...
                   </td>
                 </tr>
               ) : filteredAgencies.length > 0 ? (
@@ -331,7 +331,7 @@ export const AgenciesAdminPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => isAdmin && handleToggleVerified(agency)}
-                        title={isAdmin ? 'Click to toggle status' : 'Published Agency profile'}
+                        title={isAdmin ? 'Click to toggle status' : 'Published Partner profile'}
                         disabled={!isAdmin}
                         className={isAdmin ? 'cursor-pointer' : 'cursor-default'}
                       >
@@ -367,7 +367,7 @@ export const AgenciesAdminPage: React.FC = () => {
                           type="button"
                           onClick={() => handleOpenEdit(agency)}
                           className="p-1.5 rounded-lg text-blue-600 hover:bg-blue-50 dark:hover:bg-white/10"
-                          title="Edit Agency"
+                          title="Edit Partner"
                         >
                           <Edit2 className="w-4 h-4" />
                         </button>
@@ -376,7 +376,7 @@ export const AgenciesAdminPage: React.FC = () => {
                             type="button"
                             onClick={() => setDeleteTarget(agency)}
                             className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-white/10"
-                            title="Delete Agency"
+                            title="Delete Partner"
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
@@ -389,8 +389,8 @@ export const AgenciesAdminPage: React.FC = () => {
                 <tr>
                   <td colSpan={6} className="py-12 text-center text-[#6B7280]">
                     {isAgencyUser
-                      ? 'Complete your Agency profile to publish it on the public Agencies page.'
-                      : 'No agencies match the selected criteria.'}
+                      ? 'Complete your Partner profile to publish it on the public Partners page.'
+                      : 'No partners match the selected criteria.'}
                   </td>
                 </tr>
               )}
@@ -412,8 +412,8 @@ export const AgenciesAdminPage: React.FC = () => {
             <div className="flex items-center justify-between border-b border-gray-100 dark:border-[#202754] pb-3">
               <h2 className="font-heading text-lg font-bold text-[#0F1F4D] dark:text-white">
                 {isAgencyUser
-                  ? (editingAgency ? 'Edit Agency Profile' : 'Complete Agency Profile')
-                  : (editingAgency ? 'Edit Agency' : 'Add New Agency')}
+                  ? (editingAgency ? 'Edit Partner Profile' : 'Complete Partner Profile')
+                  : (editingAgency ? 'Edit Partner' : 'Add New Partner')}
               </h2>
               <button
                 type="button"
@@ -427,7 +427,7 @@ export const AgenciesAdminPage: React.FC = () => {
             <form onSubmit={handleSaveForm} className="space-y-4">
               <div>
                 <label className="block text-xs font-bold text-[#0F1F4D] dark:text-slate-200 mb-1">
-                  Agency Name *
+                  Partner Name *
                 </label>
                 <input
                   type="text"
@@ -541,7 +541,7 @@ export const AgenciesAdminPage: React.FC = () => {
                     className="w-4 h-4 rounded text-[#1F7A55] focus:ring-[#1F7A55]"
                   />
                   <label htmlFor="admin-verified" className="text-xs font-medium text-[#0F1F4D] dark:text-slate-200 cursor-pointer">
-                    Mark as Verified Agency (Display verified green badge)
+                    Mark as Verified Partner (Display verified green badge)
                   </label>
                 </div>
               )}
@@ -555,7 +555,7 @@ export const AgenciesAdminPage: React.FC = () => {
                     ? 'Saving...'
                     : isAgencyUser
                       ? (editingAgency ? 'Update Profile' : 'Publish Profile')
-                      : (editingAgency ? 'Update Agency' : 'Create Agency')}
+                      : (editingAgency ? 'Update Partner' : 'Create Partner')}
                 </Button>
               </div>
             </form>
@@ -635,9 +635,9 @@ export const AgenciesAdminPage: React.FC = () => {
       {/* Delete Confirmation */}
       <ConfirmModal
         isOpen={Boolean(deleteTarget)}
-        title="Delete Agency"
-        message={`Are you sure you want to remove "${deleteTarget?.name}" from the agencies directory? This action cannot be undone.`}
-        confirmText="Delete Agency"
+        title="Delete Partner"
+        message={`Are you sure you want to remove "${deleteTarget?.name}" from the partners directory? This action cannot be undone.`}
+        confirmText="Delete Partner"
         isLoading={isDeleting}
         onConfirm={handleDeleteConfirm}
         onClose={() => setDeleteTarget(null)}

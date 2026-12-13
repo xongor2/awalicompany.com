@@ -42,14 +42,14 @@ const validationError = (payload: ReturnType<typeof payloadFromRequest>): string
 };
 
 customerRouter.get('/', authMiddleware, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
-  if (!req.user || !['Admin', 'Agency'].includes(req.user.role)) {
+  if (!req.user || !['Admin', 'Partner'].includes(req.user.role)) {
     return res.status(403).json({ error: 'Forbidden: This account cannot view customers.' });
   }
-  return res.json(await db.getCustomers(req.user.role === 'Agency' ? { createdByUserId: req.user.id } : undefined));
+  return res.json(await db.getCustomers(req.user.role === 'Partner' ? { createdByUserId: req.user.id } : undefined));
 }));
 
 customerRouter.post('/', authMiddleware, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
-  if (!req.user || !['Admin', 'Agency'].includes(req.user.role)) {
+  if (!req.user || !['Admin', 'Partner'].includes(req.user.role)) {
     return res.status(403).json({ error: 'Forbidden: This account cannot add customers.' });
   }
   const payload = payloadFromRequest(req.body || {});
@@ -63,12 +63,12 @@ customerRouter.post('/', authMiddleware, asyncHandler(async (req: AuthenticatedR
 }));
 
 customerRouter.put('/:id', authMiddleware, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
-  if (!req.user || !['Admin', 'Agency'].includes(req.user.role)) {
+  if (!req.user || !['Admin', 'Partner'].includes(req.user.role)) {
     return res.status(403).json({ error: 'Forbidden: This account cannot update customers.' });
   }
   const current = await db.getCustomerById(req.params.id);
   if (!current) return res.status(404).json({ error: 'Customer not found.' });
-  if (req.user.role === 'Agency' && current.createdByUserId !== req.user.id) {
+  if (req.user.role === 'Partner' && current.createdByUserId !== req.user.id) {
     return res.status(403).json({ error: 'Forbidden: You can only update customers you created.' });
   }
   const payload = payloadFromRequest({ ...current, ...req.body });
@@ -78,12 +78,12 @@ customerRouter.put('/:id', authMiddleware, asyncHandler(async (req: Authenticate
 }));
 
 customerRouter.delete('/:id', authMiddleware, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
-  if (!req.user || !['Admin', 'Agency'].includes(req.user.role)) {
+  if (!req.user || !['Admin', 'Partner'].includes(req.user.role)) {
     return res.status(403).json({ error: 'Forbidden: This account cannot delete customers.' });
   }
   const current = await db.getCustomerById(req.params.id);
   if (!current) return res.status(404).json({ error: 'Customer not found.' });
-  if (req.user.role === 'Agency' && current.createdByUserId !== req.user.id) {
+  if (req.user.role === 'Partner' && current.createdByUserId !== req.user.id) {
     return res.status(403).json({ error: 'Forbidden: You can only delete customers you created.' });
   }
   if (!await db.deleteCustomer(req.params.id)) return res.status(404).json({ error: 'Customer not found.' });

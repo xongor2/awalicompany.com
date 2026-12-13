@@ -36,7 +36,7 @@ const imageValue = (value: unknown): string | null => {
 
 healthSpecialtyRouter.get('/', optionalAuth, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
   const search = typeof req.query.search === 'string' ? req.query.search.trim().toLowerCase() : '';
-  const isAgencyPortal = req.query.portal === 'true' && req.user?.role === 'Agency';
+  const isAgencyPortal = req.query.portal === 'true' && req.user?.role === 'Partner';
   let items = await db.getHealthSpecialties(isAgencyPortal ? { createdByUserId: req.user!.id } : undefined);
   if (search) {
     items = items.filter(item =>
@@ -53,7 +53,7 @@ healthSpecialtyRouter.get('/', optionalAuth, asyncHandler(async (req: Authentica
 }));
 
 healthSpecialtyRouter.post('/', authMiddleware, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
-  if (!req.user || !['Admin', 'Agency'].includes(req.user.role)) {
+  if (!req.user || !['Admin', 'Partner'].includes(req.user.role)) {
     return res.status(403).json({ error: 'Forbidden: This account cannot add health services.' });
   }
 
@@ -81,13 +81,13 @@ healthSpecialtyRouter.post('/', authMiddleware, asyncHandler(async (req: Authent
 }));
 
 healthSpecialtyRouter.put('/:id', authMiddleware, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
-  if (!req.user || !['Admin', 'Agency'].includes(req.user.role)) {
+  if (!req.user || !['Admin', 'Partner'].includes(req.user.role)) {
     return res.status(403).json({ error: 'Forbidden: This account cannot update health services.' });
   }
 
   const current = await db.getHealthSpecialtyById(req.params.id);
   if (!current) return res.status(404).json({ error: 'Health specialty not found.' });
-  if (req.user.role === 'Agency' && current.createdByUserId !== req.user.id) {
+  if (req.user.role === 'Partner' && current.createdByUserId !== req.user.id) {
     return res.status(403).json({ error: 'Forbidden: You can only update health services you created.' });
   }
 
@@ -116,12 +116,12 @@ healthSpecialtyRouter.put('/:id', authMiddleware, asyncHandler(async (req: Authe
 }));
 
 healthSpecialtyRouter.delete('/:id', authMiddleware, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
-  if (!req.user || !['Admin', 'Agency'].includes(req.user.role)) {
+  if (!req.user || !['Admin', 'Partner'].includes(req.user.role)) {
     return res.status(403).json({ error: 'Forbidden: This account cannot delete health services.' });
   }
   const current = await db.getHealthSpecialtyById(req.params.id);
   if (!current) return res.status(404).json({ error: 'Health specialty not found.' });
-  if (req.user.role === 'Agency' && current.createdByUserId !== req.user.id) {
+  if (req.user.role === 'Partner' && current.createdByUserId !== req.user.id) {
     return res.status(403).json({ error: 'Forbidden: You can only delete health services you created.' });
   }
   if (!await db.deleteHealthSpecialty(req.params.id)) {

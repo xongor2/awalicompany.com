@@ -156,7 +156,7 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
               options={[
                 { value: 'Admin', label: 'Admin (Full Access)' },
                 { value: 'Agent', label: 'Agent (Manager)' },
-                { value: 'Agency', label: 'Agency / Partner' },
+                { value: 'Partner', label: 'Partner' },
                 { value: 'Client', label: 'Client' },
                 { value: 'Customer', label: 'Customer' },
               ]}

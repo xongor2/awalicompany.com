@@ -7,7 +7,7 @@ CREATE TABLE IF NOT EXISTS users (
   email VARCHAR(191) NOT NULL UNIQUE,
   password_hash VARCHAR(255) NOT NULL,
   password_salt VARCHAR(128) NOT NULL,
-  role ENUM('Admin', 'Agent', 'Agency', 'Client', 'Customer') NOT NULL DEFAULT 'Client',
+  role ENUM('Admin', 'Agent', 'Agency', 'Client', 'Customer', 'Partner') NOT NULL DEFAULT 'Client',
   status ENUM('Active', 'Pending', 'Inactive') NOT NULL DEFAULT 'Active',
   profile_image MEDIUMTEXT NULL,
   phone VARCHAR(50) NULL,
@@ -19,7 +19,7 @@ CREATE TABLE IF NOT EXISTS users (
 
 -- Keep existing production databases aligned when a new account role is introduced.
 ALTER TABLE users
-  MODIFY COLUMN role ENUM('Admin', 'Agent', 'Agency', 'Client', 'Customer') NOT NULL DEFAULT 'Client';
+  MODIFY COLUMN role ENUM('Admin', 'Agent', 'Agency', 'Client', 'Customer', 'Partner') NOT NULL DEFAULT 'Client';
 
 CREATE TABLE IF NOT EXISTS sessions (
   token VARCHAR(128) PRIMARY KEY,
@@ -340,7 +340,7 @@ CREATE TABLE IF NOT EXISTS agencies (
   CONSTRAINT fk_agencies_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Link an Agency profile to exactly one Agency user when upgrading an existing database.
+-- Link a partner profile to exactly one partner user when upgrading an existing database.
 SET @agency_user_id_exists = (
   SELECT COUNT(*) FROM information_schema.COLUMNS
   WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'agencies' AND COLUMN_NAME = 'user_id'
@@ -464,13 +464,16 @@ CREATE TABLE IF NOT EXISTS roles (
 
 CREATE TABLE IF NOT EXISTS inquiries (
   id VARCHAR(64) PRIMARY KEY,
-  type ENUM('Property', 'Consulting', 'Health', 'Education', 'Agency', 'General') NOT NULL DEFAULT 'General',
+  type ENUM('Property', 'Consulting', 'Health', 'Education', 'Agency', 'General', 'Partner') NOT NULL DEFAULT 'General',
   name VARCHAR(150) NOT NULL, email VARCHAR(191) NOT NULL, phone VARCHAR(50) NULL,
   subject VARCHAR(255) NULL, details TEXT NOT NULL,
   status ENUM('New', 'In Progress', 'Resolved', 'Archived') NOT NULL DEFAULT 'New',
   created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   INDEX idx_inquiries_status (status), INDEX idx_inquiries_type (type)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+ALTER TABLE inquiries
+  MODIFY COLUMN type ENUM('Property', 'Consulting', 'Health', 'Education', 'Agency', 'General', 'Partner') NOT NULL DEFAULT 'General';
 
 CREATE TABLE IF NOT EXISTS newsletter_subscribers (
   id VARCHAR(64) PRIMARY KEY, email VARCHAR(191) NOT NULL UNIQUE,

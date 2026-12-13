@@ -68,9 +68,9 @@ export const CommissionsPage: React.FC = () => {
 
   const loadAgencyUsers = useCallback(async () => {
     try {
-      setAgencyUsers(await api.getUsers({ role: 'Agency' }));
+      setAgencyUsers(await api.getUsers({ role: 'Partner' }));
     } catch (error) {
-      showToast(error instanceof Error ? error.message : 'Failed to load Agency users.', 'error');
+      showToast(error instanceof Error ? error.message : 'Failed to load Partner users.', 'error');
     }
   }, [showToast]);
 
@@ -144,7 +144,7 @@ export const CommissionsPage: React.FC = () => {
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     if (!selectedUser) {
-      setFormError('Search for and select an Agency user.');
+      setFormError('Search for and select a Partner user.');
       return;
     }
 
@@ -216,20 +216,20 @@ export const CommissionsPage: React.FC = () => {
       <div className="space-y-6">
         <PageHeader
           title={editing ? 'Edit Commission' : 'Add Commissions'}
-          subtitle={editing ? 'Update this service commission rule.' : 'Select an Agency user and assign one or more service commission rules.'}
+          subtitle={editing ? 'Update this service commission rule.' : 'Select a Partner user and assign one or more service commission rules.'}
           action={<Button variant="secondary" onClick={closeForm} disabled={isSaving}>Back to Commissions</Button>}
         />
 
         <form onSubmit={handleSubmit} className="mx-auto max-w-4xl overflow-hidden rounded-xl border border-[#D9DDE8] bg-white shadow-xs dark:border-[#252B5C] dark:bg-[#151A46]">
           <div className="border-b border-[#D9DDE8] bg-[#0F4C81] px-5 py-4 dark:border-[#252B5C]">
             <h2 className="text-lg font-bold text-white">Commission Assignment</h2>
-            <p className="mt-1 text-sm text-blue-100">Only users with the Agency role can receive commissions.</p>
+            <p className="mt-1 text-sm text-blue-100">Only users with the Partner role can receive commissions.</p>
           </div>
 
           <div className="space-y-7 p-5 sm:p-7">
             <section className="space-y-3">
               <div>
-                <h3 className="font-bold text-[#171A2B] dark:text-white">1. Select Agency User</h3>
+                <h3 className="font-bold text-[#171A2B] dark:text-white">1. Select Partner User</h3>
                 <p className="mt-1 text-sm text-[#5F667A] dark:text-[#8A90A2]">Search by the user’s name or email address.</p>
               </div>
 
@@ -247,7 +247,7 @@ export const CommissionsPage: React.FC = () => {
                       type="button"
                       onClick={() => { setSelectedUser(null); setUserSearch(''); setIsUserSearchOpen(true); }}
                       className="rounded-lg p-2 text-[#5F667A] hover:bg-white hover:text-rose-600 dark:hover:bg-[#252B5C]"
-                      aria-label="Choose a different Agency user"
+                      aria-label="Choose a different Partner user"
                     >
                       <X className="h-5 w-5" />
                     </button>
@@ -257,11 +257,11 @@ export const CommissionsPage: React.FC = () => {
                 <div className="relative">
                   <Input
                     type="search"
-                    label="Agency User *"
+                    label="Partner User *"
                     value={userSearch}
                     onChange={event => { setUserSearch(event.target.value); setIsUserSearchOpen(true); setFormError(''); }}
                     onFocus={() => setIsUserSearchOpen(true)}
-                    placeholder="Search Agency users by name or email..."
+                    placeholder="Search Partner users by name or email..."
                     leftIcon={<UserRoundSearch className="h-5 w-5" />}
                     autoComplete="off"
                     autoFocus
@@ -282,7 +282,7 @@ export const CommissionsPage: React.FC = () => {
                           </span>
                         </button>
                       )) : (
-                        <p className="px-4 py-5 text-center text-sm text-[#8A90A2]">No Agency users match this search.</p>
+                        <p className="px-4 py-5 text-center text-sm text-[#8A90A2]">No Partner users match this search.</p>
                       )}
                     </div>
                   )}
@@ -362,7 +362,7 @@ export const CommissionsPage: React.FC = () => {
     <div className="space-y-6">
       <PageHeader
         title="Commissions"
-        subtitle="Assign and manage service commission percentages for Agency users."
+        subtitle="Assign and manage service commission percentages for Partner users."
         action={isAdmin ? <Button variant="accent" leftIcon={<Plus className="h-4 w-4" />} onClick={openCreateForm}>Add Commission</Button> : undefined}
       />
 
@@ -374,7 +374,7 @@ export const CommissionsPage: React.FC = () => {
               type="search"
               value={search}
               onChange={event => setSearch(event.target.value)}
-              placeholder="Search by Agency user, email, or service..."
+              placeholder="Search by Partner user, email, or service..."
               className="h-11 w-full rounded-lg border border-[#D9DDE8] bg-white pl-12 pr-4 text-sm text-[#171A2B] outline-none focus:border-[#FF7817] focus:ring-2 focus:ring-[#FF7817]/25 dark:border-[#252B5C] dark:bg-[#0B1030] dark:text-white"
             />
           </div>
@@ -399,7 +399,7 @@ export const CommissionsPage: React.FC = () => {
             title={search || serviceFilter !== 'All' ? 'No matching commissions' : 'No commissions yet'}
             description={search || serviceFilter !== 'All'
               ? 'Try adjusting your search or service filter.'
-              : isAdmin ? 'Assign the first service commission to an Agency user.' : 'No service commissions have been assigned to your account yet.'}
+              : isAdmin ? 'Assign the first service commission to a Partner user.' : 'No service commissions have been assigned to your account yet.'}
             actionLabel={isAdmin && !search && serviceFilter === 'All' ? 'Add Commission' : undefined}
             onAction={isAdmin && !search && serviceFilter === 'All' ? openCreateForm : undefined}
           />
@@ -407,7 +407,7 @@ export const CommissionsPage: React.FC = () => {
           <div className="overflow-x-auto">
             <table className="w-full min-w-[860px] text-left">
               <thead className="bg-[#F8F9FC] text-[11px] font-bold uppercase tracking-wider text-[#5F667A] dark:bg-[#0E1335] dark:text-[#8A90A2]">
-                <tr><th className="px-6 py-4">Agency User</th><th className="px-6 py-4">Email</th><th className="px-6 py-4">Service</th><th className="px-6 py-4">Commission</th><th className="px-6 py-4">Added</th>{isAdmin && <th className="px-6 py-4 text-center">Actions</th>}</tr>
+                <tr><th className="px-6 py-4">Partner User</th><th className="px-6 py-4">Email</th><th className="px-6 py-4">Service</th><th className="px-6 py-4">Commission</th><th className="px-6 py-4">Added</th>{isAdmin && <th className="px-6 py-4 text-center">Actions</th>}</tr>
               </thead>
               <tbody className="divide-y divide-[#E8EAF0] dark:divide-[#252B5C]">
                 {filteredCommissions.map(commission => (
@@ -436,7 +436,7 @@ export const CommissionsPage: React.FC = () => {
         onClose={() => setDeleting(null)}
         onConfirm={handleDelete}
         title="Delete Commission"
-        message={`Delete the ${deleting?.service || ''} commission for ${deleting?.userName || 'this Agency user'}?`}
+        message={`Delete the ${deleting?.service || ''} commission for ${deleting?.userName || 'this Partner user'}?`}
         confirmText="Delete Commission"
         isLoading={isSaving}
       />

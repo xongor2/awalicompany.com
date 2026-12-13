@@ -4,7 +4,7 @@ export interface User {
   email: string;
   password_hash: string;
   password_salt: string;
-  role: 'Admin' | 'Agent' | 'Agency' | 'Client' | 'Customer';
+  role: 'Admin' | 'Agent' | 'Partner' | 'Client' | 'Customer';
   status: 'Active' | 'Pending' | 'Inactive';
   profile_image: string;
   phone?: string;
@@ -255,7 +255,7 @@ export interface RoleDefinition {
 
 export interface Inquiry {
   id: string;
-  type: 'Property' | 'Consulting' | 'Health' | 'Education' | 'Agency' | 'General';
+  type: 'Property' | 'Consulting' | 'Health' | 'Education' | 'Partner' | 'General';
   name: string;
   email: string;
   phone?: string;

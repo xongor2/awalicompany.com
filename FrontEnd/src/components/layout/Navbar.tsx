@@ -55,7 +55,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     cities: 'Cities',
     services: 'Consulting',
     quotations: 'Quotations',
-    agencies: 'Agencies',
+    partners: 'Partners',
     payments: 'Payments',
     customers: 'Customers',
     commissions: 'Commissions',

@@ -60,7 +60,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
 }) => {
   const { showToast } = useToast();
   const { user } = useAuth();
-  const isAgency = user?.role === 'Agency';
+  const isAgency = user?.role === 'Partner';
   const pageAccess = user?.pageAccess ?? [];
   const canAccessProperties = canAccessSection(pageAccess, 'properties');
   const canAccessServices = canAccessSection(pageAccess, 'services');
@@ -422,7 +422,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
 
         {/* RIGHT COLUMN: 5 cols */}
         <div className="lg:col-span-5 space-y-6">
-          {/* Recent Users / Agency Customers */}
+          {/* Recent Users / Partner Customers */}
           <Card
             title={isAgency ? 'Recent Customers' : 'Recent Users'}
             action={(isAgency ? canAccessCustomers : canAccessUsers) ? (
