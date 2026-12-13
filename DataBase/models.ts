@@ -335,3 +335,17 @@ export interface ShoppingOrdersData {
   orders: ShoppingOrder[];
   products: Pick<ShoppingProduct, 'id' | 'name' | 'price' | 'stockQuantity'>[];
 }
+
+export interface ShoppingOrderNotification {
+  id: number;
+  orderId: string;
+  type: 'OrderPlaced' | 'OrderCompleted';
+  customerName?: string;
+  createdAt: string;
+  read: boolean;
+}
+
+export interface ShoppingOrderNotifications {
+  notifications: ShoppingOrderNotification[];
+  unreadCount: number;
+}

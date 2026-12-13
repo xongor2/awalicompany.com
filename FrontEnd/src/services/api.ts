@@ -1,7 +1,7 @@
 import { User, Property, PropertyLocationCategory, PropertyLocationKind, Service, EducationOpportunity, HealthSpecialty, Quotation, QuickPopup, QuickPopupDisplayPage, QuickPopupStatus, BlogPost, DashboardStats, Agency, Customer, Commission, CommissionService, AgencyPayment, RoleDefinition } from '../types';
 import { SAMPLE_AGENCIES } from '../data/sampleAgencies';
 import type { PublicShopCatalog, ShoppingCatalog, ShoppingProduct, ShoppingProductCategory, ShoppingProductInput } from '../../../DataBase/models.ts';
-import type { ShopCheckoutInput, ShoppingOrder, ShoppingOrderDetails, ShoppingOrderInput, ShoppingOrdersData, ShoppingOrderStatus } from '../../../DataBase/models.ts';
+import type { ShopCheckoutInput, ShoppingOrder, ShoppingOrderDetails, ShoppingOrderInput, ShoppingOrderNotifications, ShoppingOrdersData, ShoppingOrderStatus } from '../../../DataBase/models.ts';
 
 const API_BASE = '/api';
 type CustomerPayload = Omit<Customer, 'id' | 'createdAt' | 'updatedAt' | 'createdByUserId' | 'createdByName' | 'createdByEmail'>;
@@ -27,6 +27,21 @@ async function handleResponse<T>(res: Response): Promise<T> {
 }
 
 export const api = {
+  async getOrderNotifications(signal?: AbortSignal): Promise<ShoppingOrderNotifications> {
+    const res = await fetch(`${API_BASE}/shopping/notifications`, { headers: getAuthHeaders(), signal });
+    return handleResponse(res);
+  },
+
+  async markOrderNotificationRead(id: number): Promise<void> {
+    const res = await fetch(`${API_BASE}/shopping/notifications/${id}/read`, { method: 'PUT', headers: getAuthHeaders() });
+    await handleResponse(res);
+  },
+
+  async getMyShoppingOrders(signal?: AbortSignal): Promise<ShoppingOrder[]> {
+    const res = await fetch(`${API_BASE}/shopping/my-orders`, { headers: getAuthHeaders(), signal });
+    return handleResponse(res);
+  },
+
   async placeShopOrder(input: ShopCheckoutInput): Promise<Pick<ShoppingOrder, 'id' | 'status' | 'total'>> {
     const res = await fetch(`${API_BASE}/shop/checkout`, {
       method: 'POST', headers: getAuthHeaders(), body: JSON.stringify(input),

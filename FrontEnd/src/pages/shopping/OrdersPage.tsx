@@ -10,12 +10,12 @@ import { Input } from '../../components/ui/Input';
 import { Modal } from '../../components/ui/Modal';
 import { Select } from '../../components/ui/Select';
 import { api } from '../../services/api';
+import { shopOrderReference as reference } from './orderReference';
 
 const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 const date = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium' });
 const statuses = ['Pending', 'Completed', 'Cancelled'] as const;
 const blankItem = { productId: '', quantity: '1' };
-const reference = (id: string) => `#${id.slice(0, 8).toUpperCase()}`;
 const errorMessage = (error: unknown) => error instanceof Error ? error.message : 'Something went wrong. Please try again.';
 
 export function OrdersPage() {
@@ -43,6 +43,11 @@ export function OrdersPage() {
     });
     return () => controller.abort();
   }, [refresh]);
+
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get('order');
+    if (id) void viewOrder(id);
+  }, []);
 
   function reload() {
     setLoadError('');
