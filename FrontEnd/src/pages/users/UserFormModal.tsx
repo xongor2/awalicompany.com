@@ -28,7 +28,7 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [role, setRole] = useState<'Admin' | 'Agent' | 'Agency' | 'Client'>('Agent');
+  const [role, setRole] = useState<User['role']>('Agent');
   const [status, setStatus] = useState<'Active' | 'Pending' | 'Inactive'>('Active');
   const [phone, setPhone] = useState('');
   const [profileImage, setProfileImage] = useState<string>(NATURE_AVATARS[0]);
@@ -152,12 +152,13 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
             <Select
               label="System Role *"
               value={role}
-              onChange={(e) => setRole(e.target.value as any)}
+              onChange={(e) => setRole(e.target.value as User['role'])}
               options={[
                 { value: 'Admin', label: 'Admin (Full Access)' },
                 { value: 'Agent', label: 'Agent (Manager)' },
                 { value: 'Agency', label: 'Agency / Partner' },
-                { value: 'Client', label: 'Client / Customer' },
+                { value: 'Client', label: 'Client' },
+                { value: 'Customer', label: 'Customer' },
               ]}
             />
           </div>

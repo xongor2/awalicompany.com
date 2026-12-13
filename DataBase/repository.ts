@@ -1004,7 +1004,7 @@ class MySQLRepository {
 
   async updateRole(id:string,data:Partial<Pick<RoleDefinition,'name'|'description'|'pageAccess'>>):Promise<RoleDefinition|null>{
     const roles=await this.getRoles(); const current=roles.find(r=>r.id===id); if(!current)return null;
-    const name=current.type==='System'?current.name:(data.name?.trim()||current.name);
+    const name=(current.type==='System'||current.name.toLowerCase()==='customer')?current.name:(data.name?.trim()||current.name);
     if(roles.some(r=>r.id!==id&&r.name.toLowerCase()===name.toLowerCase()))throw new Error('A role with this name already exists.');
     await updateColumns('roles',id,{...data,name},{name:'name',description:'description',pageAccess:'page_access'},new Set(['pageAccess']));
     return (await this.getRoles()).find(r=>r.id===id)||null;
@@ -1012,6 +1012,7 @@ class MySQLRepository {
 
   async deleteRole(id:string):Promise<boolean>{
     const role=(await this.getRoles()).find(r=>r.id===id); if(!role)return false; if(role.type==='System')throw new Error('System roles cannot be deleted.');
+    if(role.name.toLowerCase()==='customer')throw new Error('The default sign-up role cannot be deleted.');
     return (await query<ResultSetHeader>('DELETE FROM roles WHERE id=?',[id])).affectedRows>0;
   }
 

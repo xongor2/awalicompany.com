@@ -5,6 +5,13 @@ import { asyncHandler } from '../middleware/asyncHandler.ts';
 
 export const userRouter = Router();
 
+const profileFields = (body: Record<string, unknown> | undefined) => ({
+  ...(typeof body?.name === 'string' ? { name: body.name } : {}),
+  ...(typeof body?.email === 'string' ? { email: body.email } : {}),
+  ...(typeof body?.phone === 'string' ? { phone: body.phone } : {}),
+  ...(typeof body?.profile_image === 'string' ? { profile_image: body.profile_image } : {}),
+});
+
 // GET /api/users
 userRouter.get('/users', authMiddleware, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
   if (req.user?.role !== 'Admin') {
@@ -49,7 +56,7 @@ userRouter.put('/users/:id', authMiddleware, asyncHandler(async (req: Authentica
   if (req.user?.role !== 'Admin' && req.user?.id !== req.params.id) {
     return res.status(403).json({ error: 'Forbidden' });
   }
-  const updated = await db.updateUser(req.params.id, req.body);
+  const updated = await db.updateUser(req.params.id, req.user?.role === 'Admin' ? req.body : profileFields(req.body));
   if (!updated) {
     return res.status(404).json({ error: 'User not found' });
   }
@@ -79,7 +86,7 @@ userRouter.get('/profile', authMiddleware, (req: AuthenticatedRequest, res: Resp
 
 // PUT /api/profile
 userRouter.put('/profile', authMiddleware, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
-  const updated = await db.updateUser(req.user!.id, req.body);
+  const updated = await db.updateUser(req.user!.id, profileFields(req.body));
   if (!updated) {
     return res.status(400).json({ error: 'Failed to update profile' });
   }

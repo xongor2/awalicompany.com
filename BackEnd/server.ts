@@ -4,6 +4,7 @@ import { createServer as createViteServer } from 'vite';
 import { createExpressApp } from './app.ts';
 import { assertDatabaseConfiguration, closeMySQLPool, testMySQLConnection } from '../DataBase/mysql.ts';
 import { initializeDatabase } from '../DataBase/repository.ts';
+import { startOrderEmailDelivery } from './services/orderEmail.ts';
 
 const app = createExpressApp();
 
@@ -41,9 +42,11 @@ async function startServer() {
     });
   }
 
+  let stopOrderEmailDelivery: (() => void) | undefined;
   const server = app.listen(PORT, '0.0.0.0', () => {
     console.log(`AW Ali Company Server running on http://0.0.0.0:${PORT}`);
     console.log(`- Architecture: FrontEnd (React), BackEnd (Node.js/Express), DataBase (MySQL)`);
+    stopOrderEmailDelivery = startOrderEmailDelivery();
   });
 
   let shuttingDown = false;
@@ -51,6 +54,7 @@ async function startServer() {
   async function stopServer(signal: string, exitCode = 0) {
     if (shuttingDown) return;
     shuttingDown = true;
+    stopOrderEmailDelivery?.();
     console.log(`[Server] ${signal} received. Shutting down gracefully...`);
 
     const forceExitTimer = setTimeout(() => {

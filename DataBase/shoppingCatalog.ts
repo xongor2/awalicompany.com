@@ -10,22 +10,39 @@ interface ProductRow extends RowDataPacket {
   description: string;
   price: string;
   stock_quantity: number;
+  thumbnail: string | null;
+}
+
+const productColumns = 'id, category_id, name, description, price, stock_quantity, thumbnail';
+
+const toProduct = (row: ProductRow): ShoppingProduct => ({
+  id: row.id,
+  categoryId: row.category_id,
+  name: row.name,
+  description: row.description,
+  price: Number(row.price),
+  stockQuantity: row.stock_quantity,
+  thumbnail: row.thumbnail,
+});
+
+async function getProduct(id: string): Promise<ShoppingProduct | null> {
+  const [row] = await query<ProductRow[]>(`SELECT ${productColumns} FROM shopping_products WHERE id = ?`, [id]);
+  return row ? toProduct(row) : null;
 }
 
 export const shoppingCatalog = {
   async list(): Promise<ShoppingCatalog> {
-    const rows = await query<ProductRow[]>(`SELECT id, category_id, name, description, price, stock_quantity
+    const rows = await query<ProductRow[]>(`SELECT ${productColumns}
       FROM shopping_products ORDER BY created_at DESC, id DESC`);
     const categories = await query<ShoppingProductCategory[]>('SELECT id, name FROM shopping_product_categories ORDER BY name');
-    const products = rows.map(row => ({
-      id: row.id,
-      categoryId: row.category_id,
-      name: row.name,
-      description: row.description,
-      price: Number(row.price),
-      stockQuantity: row.stock_quantity,
-    }));
-    return { products, categories };
+    return { products: rows.map(toProduct), categories };
+  },
+
+  async getGallery(id: string): Promise<string[] | null> {
+    const [row] = await query<{ gallery: string | string[] | null }[]>('SELECT gallery FROM shopping_products WHERE id = ?', [id]);
+    if (!row) return null;
+    // MySQL returns JSON as an array, while MariaDB can return JSON as text.
+    return typeof row.gallery === 'string' ? JSON.parse(row.gallery) : (row.gallery ?? []);
   },
 
   async createCategory(name: string): Promise<ShoppingProductCategory> {
@@ -36,15 +53,18 @@ export const shoppingCatalog = {
 
   async createProduct(product: ShoppingProductInput): Promise<ShoppingProduct> {
     const id = randomUUID();
-    await query(`INSERT INTO shopping_products (id, category_id, name, description, price, stock_quantity)
-      VALUES (?, ?, ?, ?, ?, ?)`, [id, product.categoryId, product.name, product.description, product.price, product.stockQuantity]);
-    return { id, ...product };
+    const { categoryId, name, description, price, stockQuantity, thumbnail, gallery } = product;
+    await query(`INSERT INTO shopping_products (id, category_id, name, description, price, stock_quantity, thumbnail, gallery)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, [id, categoryId, name, description, price, stockQuantity, thumbnail ?? null, JSON.stringify(gallery ?? [])]);
+    return { id, categoryId, name, description, price, stockQuantity, thumbnail: thumbnail ?? null };
   },
 
   async updateProduct(id: string, product: ShoppingProductInput): Promise<ShoppingProduct | null> {
-    const result = await query<ResultSetHeader>(`UPDATE shopping_products
-      SET category_id = ?, name = ?, description = ?, price = ?, stock_quantity = ? WHERE id = ?`,
-    [product.categoryId, product.name, product.description, product.price, product.stockQuantity, id]);
-    return result.affectedRows > 0 ? { id, ...product } : null;
+    const result = await query<ResultSetHeader>(`UPDATE shopping_products SET
+      category_id = ?, name = ?, description = ?, price = ?, stock_quantity = ?,
+      thumbnail = COALESCE(?, thumbnail), gallery = COALESCE(?, gallery) WHERE id = ?`,
+    [product.categoryId, product.name, product.description, product.price, product.stockQuantity,
+      product.thumbnail ?? null, product.gallery === undefined ? null : JSON.stringify(product.gallery), id]);
+    return result.affectedRows > 0 ? getProduct(id) : null;
   },
 };

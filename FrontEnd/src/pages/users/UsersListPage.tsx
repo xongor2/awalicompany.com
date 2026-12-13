@@ -173,6 +173,7 @@ export const UsersListPage: React.FC<UsersListPageProps> = ({
                   { value: 'Agent', label: 'Agent' },
                   { value: 'Agency', label: 'Agency' },
                   { value: 'Client', label: 'Client' },
+                  { value: 'Customer', label: 'Customer' },
                 ]}
               />
             </div>

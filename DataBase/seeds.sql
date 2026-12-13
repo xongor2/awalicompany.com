@@ -11,7 +11,9 @@ INSERT IGNORE INTO roles (id, name, description, type, page_access) VALUES
   ('role-agency', 'Agency', 'Partner agency account access for agency services and profile management.', 'System',
    '["dashboard","agencies","profile"]'),
   ('role-client', 'Client', 'Limited portal access for authorized clients.', 'System',
-   '["dashboard","properties","services","profile"]');
+   '["dashboard","properties","services","profile"]'),
+  ('role-customer', 'Customer', 'Default role for customers who sign up to shop.', 'Custom',
+   '["shopping","shopping-my-orders","profile"]');
 
 -- Keep the new Payments page available to existing Admin and Agency system roles.
 UPDATE roles

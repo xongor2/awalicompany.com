@@ -26,6 +26,7 @@ export function OrdersPage() {
   const [statusFilter, setStatusFilter] = useState('');
   const [orderId, setOrderId] = useState('');
   const [customerName, setCustomerName] = useState('');
+  const [customerEmail, setCustomerEmail] = useState('');
   const [items, setItems] = useState([blankItem]);
   const [viewingId, setViewingId] = useState('');
   const [details, setDetails] = useState<ShoppingOrderDetails>();
@@ -51,6 +52,7 @@ export function OrdersPage() {
   function startOrder() {
     setOrderId(crypto.randomUUID());
     setCustomerName('');
+    setCustomerEmail('');
     setItems([blankItem]);
     setError('');
   }
@@ -72,6 +74,7 @@ export function OrdersPage() {
       await api.createShoppingOrder({
         id: orderId,
         customerName: customerName.trim(),
+        customerEmail: customerEmail.trim(),
         items: items.map(item => ({ productId: item.productId, quantity: Number(item.quantity) })),
       });
       setOrderId('');
@@ -170,6 +173,9 @@ export function OrdersPage() {
           <fieldset disabled={saving} className="min-w-0 space-y-4">
             <Input label="Customer Name" required maxLength={191} value={customerName} placeholder="Enter the customer’s name"
               onChange={event => setCustomerName(event.target.value)} />
+            <Input label="Customer Email" type="email" required maxLength={191} value={customerEmail} placeholder="customer@example.com"
+              helperText="Order updates will be sent to this address."
+              onChange={event => setCustomerEmail(event.target.value)} />
             {products.length === 0 && <p className="text-sm text-[#5F667A] dark:text-[#AEB4C7]">Add products with available stock before creating an order.</p>}
             {items.map((item, index) => {
               const product = productById.get(item.productId);
@@ -205,6 +211,7 @@ export function OrdersPage() {
       <Modal isOpen={Boolean(viewingId)} onClose={closeDialog} maxWidth="xl" title={`Order ${reference(viewingId)}`}>
         {details && <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2 text-sm"><strong>{details.customerName}</strong><span>{details.status}</span></div>
+          {details.customerEmail && <p className="break-all text-sm">{details.customerEmail}</p>}
           <ul className="divide-y divide-[#D9DDE8] rounded-lg border border-[#D9DDE8] text-sm dark:divide-[#252B5C] dark:border-[#252B5C]">
             {details.items.map(item => <li key={item.productId} className="flex justify-between gap-3 px-4 py-3">
               <span>{item.productName} · {item.quantity} × {money.format(item.unitPrice)}</span>

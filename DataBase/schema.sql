@@ -7,7 +7,7 @@ CREATE TABLE IF NOT EXISTS users (
   email VARCHAR(191) NOT NULL UNIQUE,
   password_hash VARCHAR(255) NOT NULL,
   password_salt VARCHAR(128) NOT NULL,
-  role ENUM('Admin', 'Agent', 'Agency', 'Client') NOT NULL DEFAULT 'Client',
+  role ENUM('Admin', 'Agent', 'Agency', 'Client', 'Customer') NOT NULL DEFAULT 'Client',
   status ENUM('Active', 'Pending', 'Inactive') NOT NULL DEFAULT 'Active',
   profile_image MEDIUMTEXT NULL,
   phone VARCHAR(50) NULL,
@@ -19,7 +19,7 @@ CREATE TABLE IF NOT EXISTS users (
 
 -- Keep existing production databases aligned when a new account role is introduced.
 ALTER TABLE users
-  MODIFY COLUMN role ENUM('Admin', 'Agent', 'Agency', 'Client') NOT NULL DEFAULT 'Client';
+  MODIFY COLUMN role ENUM('Admin', 'Agent', 'Agency', 'Client', 'Customer') NOT NULL DEFAULT 'Client';
 
 CREATE TABLE IF NOT EXISTS sessions (
   token VARCHAR(128) PRIMARY KEY,
@@ -493,21 +493,61 @@ CREATE TABLE IF NOT EXISTS shopping_products (
   description TEXT NOT NULL,
   price DECIMAL(12, 2) UNSIGNED NOT NULL,
   stock_quantity INT UNSIGNED NOT NULL DEFAULT 0,
+  thumbnail MEDIUMTEXT NULL,
+  gallery JSON NULL,
   created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   CONSTRAINT fk_shopping_product_category FOREIGN KEY (category_id)
     REFERENCES shopping_product_categories (id),
   INDEX idx_shopping_products_created (created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Preserve products created before product photos were added.
+SET @shopping_thumbnail_sql = IF(EXISTS(
+  SELECT 1 FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'shopping_products' AND COLUMN_NAME = 'thumbnail'
+), 'SELECT 1', 'ALTER TABLE shopping_products ADD COLUMN thumbnail MEDIUMTEXT NULL');
+PREPARE shopping_thumbnail_statement FROM @shopping_thumbnail_sql;
+EXECUTE shopping_thumbnail_statement;
+DEALLOCATE PREPARE shopping_thumbnail_statement;
+
+SET @shopping_gallery_sql = IF(EXISTS(
+  SELECT 1 FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'shopping_products' AND COLUMN_NAME = 'gallery'
+), 'SELECT 1', 'ALTER TABLE shopping_products ADD COLUMN gallery JSON NULL');
+PREPARE shopping_gallery_statement FROM @shopping_gallery_sql;
+EXECUTE shopping_gallery_statement;
+DEALLOCATE PREPARE shopping_gallery_statement;
+
 CREATE TABLE IF NOT EXISTS shopping_orders (
   id VARCHAR(64) PRIMARY KEY,
   created_by_user_id VARCHAR(64) NULL,
   customer_name VARCHAR(191) NOT NULL,
+  customer_email VARCHAR(191) NULL,
   status ENUM('Pending', 'Completed', 'Cancelled') NOT NULL DEFAULT 'Pending',
   total DECIMAL(12, 2) UNSIGNED NOT NULL DEFAULT 0,
   created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   CONSTRAINT fk_shopping_order_creator FOREIGN KEY (created_by_user_id) REFERENCES users (id) ON DELETE SET NULL,
   INDEX idx_shopping_orders_created (created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+SET @shopping_order_email_sql = IF(EXISTS(
+  SELECT 1 FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'shopping_orders' AND COLUMN_NAME = 'customer_email'
+), 'SELECT 1', 'ALTER TABLE shopping_orders ADD COLUMN customer_email VARCHAR(191) NULL');
+PREPARE shopping_order_email_statement FROM @shopping_order_email_sql;
+EXECUTE shopping_order_email_statement;
+DEALLOCATE PREPARE shopping_order_email_statement;
+
+CREATE TABLE IF NOT EXISTS shopping_order_emails (
+  order_id VARCHAR(64) NOT NULL,
+  order_status ENUM('Pending', 'Completed') NOT NULL,
+  available_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  sent_at DATETIME(3) NULL,
+  failed_attempts TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  lease_token CHAR(36) NULL,
+  PRIMARY KEY (order_id, order_status),
+  INDEX idx_shopping_order_emails_available (sent_at, available_at),
+  CONSTRAINT fk_shopping_order_email_order FOREIGN KEY (order_id) REFERENCES shopping_orders (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS shopping_order_items (

@@ -35,6 +35,7 @@ interface RoleFormModalProps {
 }
 
 export const RoleFormModal: React.FC<RoleFormModalProps> = ({ isOpen, role, onClose, onSubmit }) => {
+  const isDefaultRole = role?.name.toLowerCase() === 'customer';
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [pageAccess, setPageAccess] = useState<string[]>([]);
@@ -108,14 +109,14 @@ export const RoleFormModal: React.FC<RoleFormModalProps> = ({ isOpen, role, onCl
             id="role-name"
             value={name}
             onChange={event => setName(event.target.value)}
-            readOnly={role?.type === 'System'}
+            readOnly={role?.type === 'System' || isDefaultRole}
             placeholder="e.g. Property Coordinator"
             autoFocus
             className="w-full h-12 px-4 rounded-xl border border-[#D9DDE8] bg-white text-[#171A2B] placeholder:text-[#8A90A2] focus:border-[#FF7817] focus:ring-2 focus:ring-[#FF7817]/15 focus:outline-none read-only:bg-[#F8F9FC] read-only:text-[#5F667A] dark:border-[#252B5C] dark:bg-[#0B1030] dark:text-white dark:read-only:bg-[#151A46]"
           />
-          {role?.type === 'System' ? (
+          {role?.type === 'System' || isDefaultRole ? (
             <p className="text-xs text-[#5F667A] dark:text-[#8A90A2]">
-              The system role name stays fixed, while its description and page-access rules can be changed.
+              {isDefaultRole ? 'New sign-ups use this role. You can edit its description and page access.' : 'The system role name stays fixed, while its description and page-access rules can be changed.'}
             </p>
           ) : null}
         </div>

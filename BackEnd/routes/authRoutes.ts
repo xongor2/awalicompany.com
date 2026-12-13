@@ -2,6 +2,8 @@ import { Router, Request, Response } from 'express';
 import { db, verifyPassword } from '../../DataBase/repository.ts';
 import { authMiddleware, sanitizeUser, AuthenticatedRequest } from '../middleware/authMiddleware.ts';
 import { asyncHandler } from '../middleware/asyncHandler.ts';
+import { sendWelcomeEmail } from '../services/welcomeEmail.ts';
+import { isSingleEmail } from '../services/transactionalEmail.ts';
 
 export const authRouter = Router();
 
@@ -39,8 +41,12 @@ authRouter.post('/login', asyncHandler(async (req: Request, res: Response) => {
 authRouter.post('/register', asyncHandler(async (req: Request, res: Response) => {
   const { name, email, password, confirmPassword } = req.body;
 
-  if (!name || !email || !password) {
+  if (typeof name !== 'string' || !name.trim() || typeof email !== 'string' || !email.trim() || typeof password !== 'string' || !password) {
     return res.status(400).json({ error: 'Full name, email, and password are required.' });
+  }
+
+  if (!isSingleEmail(email.trim())) {
+    return res.status(400).json({ error: 'Enter a valid email address.' });
   }
 
   if (confirmPassword && password !== confirmPassword) {
@@ -56,11 +62,16 @@ authRouter.post('/register', asyncHandler(async (req: Request, res: Response) =>
       name,
       email,
       password,
-      role: 'Agency',
+      role: 'Customer',
       status: 'Active'
     });
 
     const token = await db.createSession(newUser.id);
+    void sendWelcomeEmail(newUser).catch((error: unknown) => {
+      const code = error instanceof Error && 'code' in error && typeof error.code === 'string' && /^[A-Z0-9_]{1,32}$/.test(error.code)
+        ? error.code : 'UNKNOWN';
+      console.error('[Welcome email] Unable to send:', code);
+    });
     return res.status(201).json({
       message: 'User registered successfully',
       token,
