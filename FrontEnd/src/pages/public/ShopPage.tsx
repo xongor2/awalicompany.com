@@ -2,6 +2,7 @@ import { lazy, Suspense, useState } from 'react';
 import { Package, ShoppingBag } from 'lucide-react';
 import type { PublicShopCatalog } from '../../../../DataBase/models.ts';
 import { Button } from '../../components/ui/Button';
+import { useToast } from '../../components/ui/Toast';
 import { useLanguage } from '../../context/LanguageContext';
 import type { ShopCart } from './useShopCart';
 import { useShopCatalog } from './useShopCatalog';
@@ -14,6 +15,7 @@ interface ShopPageProps {
 
 export function ShopPage({ shopCart, onOpenCart }: ShopPageProps) {
   const { language, t } = useLanguage();
+  const { showToast } = useToast();
   const { state, retry } = useShopCatalog();
   const [categoryId, setCategoryId] = useState('');
   const [selectedProduct, setSelectedProduct] = useState<PublicShopCatalog['products'][number] | null>(null);
@@ -123,8 +125,11 @@ export function ShopPage({ shopCart, onOpenCart }: ShopPageProps) {
             category={categoryNames.get(selectedProduct.categoryId)}
             formattedPrice={priceFormatter.format(selectedProduct.price)}
             quantityInCart={shopCart.cart.get(selectedProduct.id) ?? 0}
-            onAddToCart={quantity => shopCart.changeQuantity(selectedProduct.id, current =>
-              Math.min(current + quantity, selectedProduct.availableQuantity))}
+            onAddToCart={quantity => {
+              shopCart.changeQuantity(selectedProduct.id, current =>
+                Math.min(current + quantity, selectedProduct.availableQuantity));
+              showToast(`Added ${quantity} to your cart.`, 'success');
+            }}
             onViewCart={onOpenCart}
             onClose={() => setSelectedProduct(null)}
           />
