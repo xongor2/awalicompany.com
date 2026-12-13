@@ -34,7 +34,6 @@ export default function ShopProductDetails({ product, category, formattedPrice, 
   const [attempt, setAttempt] = useState(0);
   const [slide, setSlide] = useState({ index: 0, direction: 1 });
   const [quantity, setQuantity] = useState(1);
-  const [addedQuantity, setAddedQuantity] = useState(0);
 
   useEffect(() => {
     const element = dialog.current;
@@ -220,18 +219,18 @@ export default function ShopProductDetails({ product, category, formattedPrice, 
                 disabled={selectedQuantity === 0}
                 onClick={() => {
                   onAddToCart(selectedQuantity);
-                  setAddedQuantity(selectedQuantity);
-                  setQuantity(1);
+                  dialog.current?.close();
                 }}
               >
                 Add to Cart
               </Button>
             </div>
           )}
-          <p role="status" className="mt-2 text-sm text-[#5F667A] empty:mt-0 dark:text-[#AEB4C7]">
-            {addedQuantity > 0 && `Added ${addedQuantity} to your cart. `}
-            {product.inStock && remainingQuantity === 0 && 'All available units are in your cart.'}
-          </p>
+          {product.inStock && remainingQuantity === 0 && (
+            <p role="status" className="mt-2 text-sm text-[#5F667A] dark:text-[#AEB4C7]">
+              All available units are in your cart.
+            </p>
+          )}
           {quantityInCart > 0 && (
             <Button type="button" variant="secondary" className="mt-3" onClick={onViewCart}>
               View Cart

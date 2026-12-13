@@ -35,8 +35,20 @@ export function useShopCart() {
     });
   }
 
+  function removeOrderedItems(items: ReadonlyArray<{ productId: string; quantity: number }>) {
+    setCart(current => {
+      const next = new Map(current);
+      for (const { productId, quantity } of items) {
+        const remaining = (next.get(productId) ?? 0) - quantity;
+        if (remaining > 0) next.set(productId, remaining);
+        else next.delete(productId);
+      }
+      return next;
+    });
+  }
+
   const count = [...cart.values()].reduce((total, quantity) => total + quantity, 0);
-  return { cart, changeQuantity, count };
+  return { cart, changeQuantity, removeOrderedItems, count };
 }
 
 export type ShopCart = ReturnType<typeof useShopCart>;

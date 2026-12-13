@@ -52,6 +52,7 @@ const MainApplication: React.FC = () => {
   const { user, isLoading } = useAuth();
   const [viewMode, setViewMode] = useState<'public' | 'dashboard' | 'auth'>('public');
   const [authView, setAuthView] = useState<'login' | 'signup'>('login');
+  const [returnToCheckout, setReturnToCheckout] = useState(false);
   const [activeSection, setActiveSection] = useState<NavSection>('dashboard');
   const [dashboardRoute, setDashboardRoute] = useState(getDashboardRoute);
 
@@ -76,6 +77,7 @@ const MainApplication: React.FC = () => {
     const syncDashboardRoute = (event: PopStateEvent) => {
       setDashboardRoute(getDashboardRoute());
       setActiveSection(event.state?.section ?? 'dashboard');
+      setReturnToCheckout(false);
       setViewMode(event.state?.viewMode === 'dashboard' ? 'dashboard' : 'public');
     };
     window.addEventListener('popstate', syncDashboardRoute);
@@ -105,8 +107,20 @@ const MainApplication: React.FC = () => {
   }, [user, currentViewMode, dashboardRoute, currentDashboardRoute, currentSection]);
 
   const openPortal = () => {
+    setReturnToCheckout(false);
     window.history.pushState({ viewMode: 'dashboard', section: activeSection }, '', '/');
     setViewMode(user ? 'dashboard' : 'auth');
+  };
+
+  const openCheckoutLogin = () => {
+    setReturnToCheckout(true);
+    setAuthView('login');
+    setViewMode('auth');
+  };
+
+  const resumeCheckout = () => {
+    setReturnToCheckout(false);
+    setViewMode('public');
   };
 
   const goToWebsite = () => {
@@ -148,6 +162,7 @@ const MainApplication: React.FC = () => {
     return (
       <LandingPageContainer
         onOpenPortal={openPortal}
+        onCheckoutLogin={openCheckoutLogin}
         onNavigateCMSBlog={() => {
           if (user) {
             navigateToSection('blogs');
@@ -162,20 +177,24 @@ const MainApplication: React.FC = () => {
   // Auth Mode: Login or Sign Up
   if (currentViewMode === 'auth') {
     if (user) {
+      if (returnToCheckout) {
+        resumeCheckout();
+        return null;
+      }
       setViewMode('dashboard');
     } else {
       if (authView === 'signup') {
         return (
           <SignUpPage
             onSwitchToLogin={() => setAuthView('login')}
-            onBackToWebsite={goToWebsite}
+            onBackToWebsite={returnToCheckout ? resumeCheckout : goToWebsite}
           />
         );
       }
       return (
         <LoginPage
           onSwitchToSignUp={() => setAuthView('signup')}
-          onBackToWebsite={goToWebsite}
+          onBackToWebsite={returnToCheckout ? resumeCheckout : goToWebsite}
         />
       );
     }

@@ -1,11 +1,12 @@
 import { Router } from 'express';
 import { shoppingOrders, ShoppingOrderError } from '../../DataBase/shoppingOrders.ts';
-import type { ShoppingOrderInput } from '../../DataBase/models.ts';
+import { mobileMoneyProviders, type ShopCheckoutDetails, type ShoppingOrderInput } from '../../DataBase/models.ts';
 import { asyncHandler } from '../middleware/asyncHandler.ts';
 import { authMiddleware, AuthenticatedRequest } from '../middleware/authMiddleware.ts';
 import { isSingleEmail } from '../services/transactionalEmail.ts';
 
 export const shoppingOrderRouter = Router();
+export const shopCheckoutRouter = Router();
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 
 shoppingOrderRouter.use(authMiddleware);
@@ -37,6 +38,34 @@ function parseOrder(body: unknown): ShoppingOrderInput | null {
   }
   return { id, customerName: customerName.trim(), customerEmail: customerEmail.trim(), items: parsedItems };
 }
+
+function parseCheckoutDetails(value: unknown): ShopCheckoutDetails | null {
+  if (!value || typeof value !== 'object') return null;
+  const { country, city, provider, phone } = value as Record<string, unknown>;
+  if (typeof country !== 'string' || !country.trim() || country.trim().length > 100) return null;
+  if (typeof city !== 'string' || !city.trim() || city.trim().length > 100) return null;
+  const mobileProvider = mobileMoneyProviders.find(option => option === provider);
+  if (!mobileProvider || typeof phone !== 'string' || phone.length > 32 || !/^\+?[\d ().-]+$/.test(phone.trim())) return null;
+  const digits = phone.replace(/\D/g, '');
+  if (digits.length < 6 || digits.length > 15) return null;
+  return { country: country.trim(), city: city.trim(), provider: mobileProvider, phone: phone.trim() };
+}
+
+shopCheckoutRouter.post('/', authMiddleware, asyncHandler(async (req: AuthenticatedRequest, res) => {
+  const input = parseOrder({ ...req.body, customerEmail: req.user!.email });
+  const billing = parseCheckoutDetails(req.body?.billing);
+  const expectedTotalCents = req.body?.expectedTotalCents;
+  if (!input || !billing || !Number.isSafeInteger(expectedTotalCents) || expectedTotalCents < 0 || expectedTotalCents > 999_999_999_999) {
+    return res.status(400).json({ error: 'Check the billing information, mobile money number, and your cart.' });
+  }
+  try {
+    const order = await shoppingOrders.create(input, req.user!.id, { billing, expectedTotalCents });
+    return res.status(201).json({ id: order.id, status: order.status, total: order.total });
+  } catch (error) {
+    if (error instanceof ShoppingOrderError) return res.status(409).json({ error: error.message });
+    throw error;
+  }
+}));
 
 shoppingOrderRouter.get('/', asyncHandler(async (_req, res) => res.json(await shoppingOrders.list())));
 
