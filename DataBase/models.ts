@@ -264,3 +264,49 @@ export interface Inquiry {
   status: 'New' | 'In Progress' | 'Resolved' | 'Archived';
   created_at: string;
 }
+export interface ShoppingProductCategory {
+  id: string;
+  name: string;
+}
+
+export interface ShoppingProductInput {
+  name: string;
+  categoryId: string;
+  description: string;
+  price: number;
+  stockQuantity: number;
+}
+
+export interface ShoppingProduct extends ShoppingProductInput {
+  id: string;
+}
+
+export interface ShoppingCatalog {
+  products: ShoppingProduct[];
+  categories: ShoppingProductCategory[];
+}
+
+export type ShoppingOrderStatus = 'Pending' | 'Completed' | 'Cancelled';
+
+export interface ShoppingOrderInput {
+  id: string;
+  customerName: string;
+  items: { productId: string; quantity: number }[];
+}
+
+export interface ShoppingOrder {
+  id: string;
+  customerName: string;
+  status: ShoppingOrderStatus;
+  total: number;
+  createdAt: string;
+}
+
+export interface ShoppingOrderDetails extends ShoppingOrder {
+  items: { productId: string; productName: string; quantity: number; unitPrice: number }[];
+}
+
+export interface ShoppingOrdersData {
+  orders: ShoppingOrder[];
+  products: Pick<ShoppingProduct, 'id' | 'name' | 'price' | 'stockQuantity'>[];
+}

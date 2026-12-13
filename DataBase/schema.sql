@@ -480,3 +480,43 @@ CREATE TABLE IF NOT EXISTS newsletter_subscribers (
 CREATE TABLE IF NOT EXISTS app_migrations (
   migration_key VARCHAR(191) PRIMARY KEY, applied_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS shopping_product_categories (
+  id VARCHAR(64) PRIMARY KEY,
+  name VARCHAR(100) NOT NULL UNIQUE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS shopping_products (
+  id VARCHAR(64) PRIMARY KEY,
+  category_id VARCHAR(64) NOT NULL,
+  name VARCHAR(191) NOT NULL,
+  description TEXT NOT NULL,
+  price DECIMAL(12, 2) UNSIGNED NOT NULL,
+  stock_quantity INT UNSIGNED NOT NULL DEFAULT 0,
+  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  CONSTRAINT fk_shopping_product_category FOREIGN KEY (category_id)
+    REFERENCES shopping_product_categories (id),
+  INDEX idx_shopping_products_created (created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS shopping_orders (
+  id VARCHAR(64) PRIMARY KEY,
+  created_by_user_id VARCHAR(64) NULL,
+  customer_name VARCHAR(191) NOT NULL,
+  status ENUM('Pending', 'Completed', 'Cancelled') NOT NULL DEFAULT 'Pending',
+  total DECIMAL(12, 2) UNSIGNED NOT NULL DEFAULT 0,
+  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  CONSTRAINT fk_shopping_order_creator FOREIGN KEY (created_by_user_id) REFERENCES users (id) ON DELETE SET NULL,
+  INDEX idx_shopping_orders_created (created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS shopping_order_items (
+  order_id VARCHAR(64) NOT NULL,
+  product_id VARCHAR(64) NOT NULL,
+  product_name VARCHAR(191) NOT NULL,
+  quantity INT UNSIGNED NOT NULL,
+  unit_price DECIMAL(12, 2) UNSIGNED NOT NULL,
+  PRIMARY KEY (order_id, product_id),
+  CONSTRAINT fk_shopping_item_order FOREIGN KEY (order_id) REFERENCES shopping_orders (id),
+  CONSTRAINT fk_shopping_item_product FOREIGN KEY (product_id) REFERENCES shopping_products (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

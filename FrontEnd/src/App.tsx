@@ -13,6 +13,8 @@ import { LocationCategoriesPage } from './pages/properties/LocationCategoriesPag
 import { PropertyFormPage } from './pages/properties/PropertyFormModal';
 import { ServicesListPage } from './pages/services/ServicesListPage';
 import { ShoppingPage } from './pages/shopping/ShoppingPage';
+import { ProductsPage } from './pages/shopping/ProductsPage';
+import { OrdersPage } from './pages/shopping/OrdersPage';
 import { shoppingSections } from './pages/shopping/shoppingSections';
 import { QuotationsPage } from './pages/quotations/QuotationsPage';
 import { BlogsListPage } from './pages/blogs/BlogsListPage';
@@ -273,7 +275,11 @@ const MainApplication: React.FC = () => {
         />
       )}
 
-      {currentShoppingPage && <ShoppingPage section={currentShoppingPage.id} />}
+      {currentSection === 'shopping-products' && <ProductsPage />}
+      {currentSection === 'shopping-orders' && <OrdersPage />}
+      {currentShoppingPage && currentSection !== 'shopping-products' && currentSection !== 'shopping-orders' && (
+        <ShoppingPage section={currentShoppingPage.id} />
+      )}
 
       {currentSection === 'quotations' && <QuotationsPage />}
 
