@@ -37,10 +37,10 @@ export const AgenciesPage: React.FC<AgenciesPageProps> = ({ onNavigateHome, onNa
   const [verifiedFilter, setVerifiedFilter] = useState<'All' | 'Verified' | 'Unverified'>('All');
   const [sortBy, setSortBy] = useState<'newest' | 'name'>('newest');
 
-  // Selected agency modal state
+  // Selected partner modal state
   const [selectedAgency, setSelectedAgency] = useState<Agency | null>(null);
 
-  // Register / Add Agency modal state
+  // Register / Add Partner modal state
   const [isAddModalOpen, setIsAddModalOpen] = useState<boolean>(false);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [formData, setFormData] = useState({
@@ -56,7 +56,7 @@ export const AgenciesPage: React.FC<AgenciesPageProps> = ({ onNavigateHome, onNa
     logo: '',
   });
 
-  // Fetch agencies on component mount
+  // Fetch partners on component mount
   useEffect(() => {
     let isMounted = true;
     const loadAgencies = async () => {
@@ -68,7 +68,7 @@ export const AgenciesPage: React.FC<AgenciesPageProps> = ({ onNavigateHome, onNa
         }
       } catch (err: any) {
         if (isMounted) {
-          showToast('Failed to load agencies directory. Using offline data.', 'error', 'Error');
+          showToast('Failed to load partners directory. Using offline data.', 'error', 'Error');
         }
       } finally {
         if (isMounted) {
@@ -96,7 +96,7 @@ export const AgenciesPage: React.FC<AgenciesPageProps> = ({ onNavigateHome, onNa
     return Array.from(locations).sort();
   }, [agencies]);
 
-  // Filter and sort agencies
+  // Filter and sort partners
   const filteredAgencies = useMemo(() => {
     return agencies
       .filter((agency) => {
@@ -179,7 +179,7 @@ export const AgenciesPage: React.FC<AgenciesPageProps> = ({ onNavigateHome, onNa
       });
 
       setAgencies((prev) => [created, ...prev]);
-      showToast(`Agency "${created.name}" has been successfully added to our directory.`, 'success', 'Agency Registered');
+      showToast(`Partner "${created.name}" has been successfully added to our directory.`, 'success', 'Partner Registered');
       setIsAddModalOpen(false);
       setFormData({
         name: '',
@@ -194,7 +194,7 @@ export const AgenciesPage: React.FC<AgenciesPageProps> = ({ onNavigateHome, onNa
         logo: '',
       });
     } catch (err: any) {
-      showToast(err.message || 'Failed to create agency.', 'error', 'Error');
+      showToast(err.message || 'Failed to create partner.', 'error', 'Error');
     } finally {
       setIsSubmitting(false);
     }
@@ -221,7 +221,7 @@ export const AgenciesPage: React.FC<AgenciesPageProps> = ({ onNavigateHome, onNa
               Home
             </button>
             <ChevronRight className="w-3.5 h-3.5 text-[#8A90A2]" />
-            <span className="text-[#FF7817]">Agencies</span>
+            <span className="text-[#FF7817]">Partners</span>
           </div>
 
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
@@ -233,15 +233,15 @@ export const AgenciesPage: React.FC<AgenciesPageProps> = ({ onNavigateHome, onNa
 
               {/* Title & Subtitle matching layout requirements */}
               <h1 className="font-heading text-3xl sm:text-5xl lg:text-6xl font-black text-[#171A2B] dark:text-white tracking-tight leading-tight">
-                Agencies
+                Partners
               </h1>
               <p className="text-sm sm:text-base text-[#5F667A] dark:text-slate-300 leading-relaxed max-w-2xl font-normal">
-                Verified agencies on file. Connect with authorized representative agencies across
+                Connect with verified partners across
                 trade, real estate, admissions advisory, and international operations.
               </p>
             </div>
 
-            {/* Quick Action Button to Add Agency */}
+            {/* Quick Action Button to Add Partner */}
             <div className="flex items-center gap-3">
               <button
                 type="button"
@@ -249,7 +249,7 @@ export const AgenciesPage: React.FC<AgenciesPageProps> = ({ onNavigateHome, onNa
                 className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-gradient-to-r from-[#FF7817] to-[#E66606] hover:from-[#E66606] hover:to-[#D15500] text-white font-bold text-xs sm:text-sm shadow-md hover:shadow-lg transition-all cursor-pointer active:scale-98"
               >
                 <Plus className="w-4 h-4 stroke-[2.5]" />
-                <span>Register Agency</span>
+                <span>Register Partner</span>
               </button>
             </div>
           </div>
@@ -261,7 +261,7 @@ export const AgenciesPage: React.FC<AgenciesPageProps> = ({ onNavigateHome, onNa
                 {agencies.length}
               </span>
               <span className="text-xs text-[#5F667A] dark:text-[#8A90A2] font-medium uppercase tracking-wider">
-                Agencies on File
+                Registered Partners
               </span>
             </div>
             <div className="p-3.5 rounded-xl bg-white/80 dark:bg-white/5 border border-[#D8DFEE] dark:border-white/10 backdrop-blur-xs shadow-2xs">
@@ -305,9 +305,9 @@ export const AgenciesPage: React.FC<AgenciesPageProps> = ({ onNavigateHome, onNa
                 type="text"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Search by agency name, contact person, or keyword..."
+                placeholder="Search by partner name, contact person, or keyword..."
                 className="w-full pl-10 pr-9 py-2.5 rounded-xl border border-gray-200 dark:border-[#202754] bg-[#F8F9FC] dark:bg-[#0B1030] text-xs sm:text-sm text-[#0F1F4D] dark:text-white placeholder-[#6B7280] focus:outline-none focus:border-[#FF7817] focus:ring-1 focus:ring-[#FF7817] transition-colors"
-                aria-label="Search agencies"
+                aria-label="Search partners"
               />
               {searchTerm && (
                 <button
@@ -358,10 +358,10 @@ export const AgenciesPage: React.FC<AgenciesPageProps> = ({ onNavigateHome, onNa
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as any)}
                 className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-[#202754] bg-[#F8F9FC] dark:bg-[#0B1030] text-xs sm:text-sm text-[#0F1F4D] dark:text-white focus:outline-none focus:border-[#FF7817] transition-colors cursor-pointer"
-                aria-label="Sort agencies"
+                aria-label="Sort partners"
               >
                 <option value="newest">Newest on File</option>
-                <option value="name">Agency Name (A–Z)</option>
+                <option value="name">Partner Name (A–Z)</option>
               </select>
             </div>
           </div>
@@ -371,7 +371,7 @@ export const AgenciesPage: React.FC<AgenciesPageProps> = ({ onNavigateHome, onNa
             <div className="flex items-center gap-2">
               <span>
                 Showing <strong className="text-[#0F1F4D] dark:text-white font-semibold">{filteredAgencies.length}</strong> of{' '}
-                {agencies.length} registered agencies
+                {agencies.length} registered partners
               </span>
 
               {hasActiveFilters && (
@@ -445,10 +445,10 @@ export const AgenciesPage: React.FC<AgenciesPageProps> = ({ onNavigateHome, onNa
               <Building2 className="w-8 h-8 stroke-[1.5]" />
             </div>
             <h3 className="font-heading text-xl font-bold text-[#0F1F4D] dark:text-white mb-2">
-              No Agencies Match Your Search
+              No Partners Match Your Search
             </h3>
             <p className="text-xs sm:text-sm text-[#6B7280] leading-relaxed mb-6">
-              We couldn't find any agencies matching your current query or location filters. Try
+              We couldn't find any partners matching your current query or location filters. Try
               adjusting your search keyword or clearing the filters.
             </p>
             <button
@@ -472,7 +472,7 @@ export const AgenciesPage: React.FC<AgenciesPageProps> = ({ onNavigateHome, onNa
           onClick={() => setSelectedAgency(null)}
           role="dialog"
           aria-modal="true"
-          aria-labelledby="agency-modal-title"
+          aria-labelledby="partner-modal-title"
         >
           <div
             className="bg-white dark:bg-[#111638] border border-gray-200/80 dark:border-[#202754] rounded-2xl w-full max-w-lg p-6 sm:p-8 shadow-2xl relative space-y-6"
@@ -510,11 +510,11 @@ export const AgenciesPage: React.FC<AgenciesPageProps> = ({ onNavigateHome, onNa
                 {selectedAgency.verified && (
                   <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#E3F1EB] border border-[#A9D3C0] text-[#1F7A55] text-[10px] font-bold tracking-wider uppercase mb-1.5">
                     <span className="w-1.5 h-1.5 rounded-full bg-[#1F7A55]" />
-                    <span>VERIFIED AGENCY</span>
+                    <span>VERIFIED PARTNER</span>
                   </div>
                 )}
                 <h2
-                  id="agency-modal-title"
+                  id="partner-modal-title"
                   className="font-heading text-xl sm:text-2xl font-bold text-[#0F1F4D] dark:text-white leading-tight"
                 >
                   {selectedAgency.name}
@@ -623,7 +623,7 @@ export const AgenciesPage: React.FC<AgenciesPageProps> = ({ onNavigateHome, onNa
                   className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white dark:bg-white/5 border border-gray-300 dark:border-white/10 hover:border-[#FF7817] text-[#0F1F4D] dark:text-white text-xs font-semibold shadow-xs transition-colors"
                 >
                   <Phone className="w-4 h-4 text-[#FF7817]" />
-                  <span>Call Agency</span>
+                  <span>Call Partner</span>
                 </a>
               )}
             </div>
@@ -633,7 +633,7 @@ export const AgenciesPage: React.FC<AgenciesPageProps> = ({ onNavigateHome, onNa
       )}
 
       {/* ─────────────────────────────────────────────────────────────
-          SECTION 5: REGISTER / ADD AGENCY MODAL (Admin & Public)
+          SECTION 5: REGISTER / ADD PARTNER MODAL (Admin & Public)
       ───────────────────────────────────────────────────────────── */}
       {isAddModalOpen && (
         <div
@@ -641,7 +641,7 @@ export const AgenciesPage: React.FC<AgenciesPageProps> = ({ onNavigateHome, onNa
           onClick={() => !isSubmitting && setIsAddModalOpen(false)}
           role="dialog"
           aria-modal="true"
-          aria-labelledby="register-agency-title"
+          aria-labelledby="register-partner-title"
         >
           <div
             className="bg-white dark:bg-[#111638] border border-gray-200/80 dark:border-[#202754] rounded-2xl w-full max-w-xl p-6 sm:p-8 shadow-2xl relative space-y-6"
@@ -653,10 +653,10 @@ export const AgenciesPage: React.FC<AgenciesPageProps> = ({ onNavigateHome, onNa
                   Onboarding & Directory
                 </span>
                 <h2
-                  id="register-agency-title"
+                  id="register-partner-title"
                   className="font-heading text-xl sm:text-2xl font-bold text-[#0F1F4D] dark:text-white"
                 >
-                  Register New Agency
+                  Register New Partner
                 </h2>
               </div>
               <button
@@ -672,14 +672,14 @@ export const AgenciesPage: React.FC<AgenciesPageProps> = ({ onNavigateHome, onNa
             <form onSubmit={handleCreateAgency} className="space-y-4">
               <div>
                 <label className="block text-xs font-bold text-[#0F1F4D] dark:text-slate-200 mb-1">
-                  Agency Name *
+                  Partner Name *
                 </label>
                 <input
                   type="text"
                   required
                   value={formData.name}
                   onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                  placeholder="e.g. Atlas Maritime & Trade Agency"
+                  placeholder="e.g. Atlas Maritime & Trade Partner"
                   className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-[#202754] bg-[#F8F9FC] dark:bg-[#0B1030] text-xs sm:text-sm text-[#0F1F4D] dark:text-white focus:outline-none focus:border-[#FF7817] focus:ring-1 focus:ring-[#FF7817]"
                 />
               </div>
@@ -736,7 +736,7 @@ export const AgenciesPage: React.FC<AgenciesPageProps> = ({ onNavigateHome, onNa
                     required
                     value={formData.email}
                     onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                    placeholder="e.g. info@agency.com"
+                    placeholder="e.g. info@partner.com"
                     className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-[#202754] bg-[#F8F9FC] dark:bg-[#0B1030] text-xs sm:text-sm text-[#0F1F4D] dark:text-white focus:outline-none focus:border-[#FF7817] focus:ring-1 focus:ring-[#FF7817]"
                   />
                 </div>
@@ -791,7 +791,7 @@ export const AgenciesPage: React.FC<AgenciesPageProps> = ({ onNavigateHome, onNa
                   className="w-4 h-4 rounded text-[#1F7A55] focus:ring-[#1F7A55] border-gray-300"
                 />
                 <label htmlFor="verified-checkbox" className="text-xs font-medium text-[#0F1F4D] dark:text-slate-200 cursor-pointer">
-                  Mark as Verified Agency (Display verified green badge)
+                  Mark as Verified Partner (Display verified green badge)
                 </label>
               </div>
 
@@ -809,7 +809,7 @@ export const AgenciesPage: React.FC<AgenciesPageProps> = ({ onNavigateHome, onNa
                   disabled={isSubmitting}
                   className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-[#FF7817] to-[#E66606] hover:from-[#E66606] hover:to-[#D15500] text-white font-bold text-xs shadow-md transition-all cursor-pointer disabled:opacity-50"
                 >
-                  {isSubmitting ? 'Registering...' : 'Save & Register Agency'}
+                  {isSubmitting ? 'Registering...' : 'Save & Register Partner'}
                 </button>
               </div>
             </form>

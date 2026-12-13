@@ -344,18 +344,18 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
             <span>{t('nav.realEstate')}</span>
           </button>
 
-          {/* 6 - Agencies */}
+          {/* 6 - Partners */}
           <button
             type="button"
-            onClick={() => handleNavClick('agencies')}
+            onClick={() => handleNavClick('partners')}
             className={`inline-flex items-center gap-2 transition-colors cursor-pointer py-1.5 border-b-2 ${
-              currentPage === 'agencies'
+              currentPage === 'partners'
                 ? 'border-[#FF7817] text-[#FF7817]'
                 : 'border-transparent text-[#4B5368] dark:text-[#D9DDE8] hover:text-[#111638] dark:hover:text-white'
             }`}
           >
             <ShieldCheck className="w-4 h-4 shrink-0" />
-            <span>{t('nav.agencies')}</span>
+            <span>{t('nav.partners')}</span>
           </button>
 
           {/* About us with required Sub-menu */}
@@ -543,16 +543,16 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
               <span>{t('nav.realEstate')}</span>
             </button>
 
-            {/* 6 - Agencies */}
+            {/* 6 - Partners */}
             <button
               type="button"
-              onClick={() => handleNavClick('agencies')}
+              onClick={() => handleNavClick('partners')}
               className={`inline-flex items-center gap-2.5 text-left py-2 text-sm font-semibold transition-colors ${
-                currentPage === 'agencies' ? 'text-[#FF7817]' : 'text-[#4B5368] dark:text-[#D9DDE8]'
+                currentPage === 'partners' ? 'text-[#FF7817]' : 'text-[#4B5368] dark:text-[#D9DDE8]'
               }`}
             >
               <ShieldCheck className="w-4 h-4 shrink-0" />
-              <span>{t('nav.agencies')}</span>
+              <span>{t('nav.partners')}</span>
             </button>
 
             {/* Mobile About us Accordion */}

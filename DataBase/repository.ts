@@ -10,6 +10,11 @@ import type { Agency, AgencyPayment, BlogPost, Commission, CommissionService, Cu
 const PROTECTED_EMAILS = new Set(['awalicompany2020@gmail.com', 'halsan252@gmail.com']);
 const DEFAULT_AVATAR = '/images/avatars/nature-tree.png';
 
+const normalizePartnerName = <Name extends string>(name: Name): Name | 'Partner' =>
+  name.toLowerCase() === 'agency' ? 'Partner' : name;
+const normalizePageAccess = (pages: string[]): string[] =>
+  [...new Set(pages.map(page => page === 'agencies' ? 'partners' : page))];
+
 const iso = (value: unknown): string => {
   if (!value) return '';
   const date = value instanceof Date ? value : new Date(String(value));
@@ -266,7 +271,7 @@ class MySQLRepository {
       where.push('(name LIKE ? OR email LIKE ?)');
       params.push(`%${filter.search}%`, `%${filter.search}%`);
     }
-    if (filter?.role && filter.role !== 'All') { where.push('role = ?'); params.push(filter.role); }
+    if (filter?.role && filter.role !== 'All') { where.push('role = ?'); params.push(normalizePartnerName(filter.role)); }
     if (filter?.status && filter.status !== 'All') { where.push('status = ?'); params.push(filter.status); }
     const rows = await query<any[]>(`SELECT * FROM users ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY created_at DESC`, params);
     return rows.map(toUser);
@@ -298,7 +303,7 @@ class MySQLRepository {
     await query(
       `INSERT INTO users (id, name, email, password_hash, password_salt, role, status, profile_image, phone, protected_account)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [id, data.name, email, hash, salt, data.role || 'Client', data.status || 'Active', data.profile_image || DEFAULT_AVATAR, data.phone || '', PROTECTED_EMAILS.has(email)],
+      [id, data.name, email, hash, salt, normalizePartnerName(data.role || 'Client'), data.status || 'Active', data.profile_image || DEFAULT_AVATAR, data.phone || '', PROTECTED_EMAILS.has(email)],
     );
     return (await this.getUserById(id))!;
   }
@@ -308,6 +313,7 @@ class MySQLRepository {
     if (!current) return null;
     const next = { ...updates };
     if (next.email) next.email = next.email.trim().toLowerCase();
+    if (next.role) next.role = normalizePartnerName(next.role);
     await updateColumns('users', id, next, {
       name: 'name', email: 'email', role: 'role', status: 'status', profile_image: 'profile_image', phone: 'phone',
     });
@@ -946,7 +952,7 @@ class MySQLRepository {
               ROUND(c.amount * commission.percentage / 100, 2) AS commission_amount,
               DATE_FORMAT(c.created_at, '%Y-%m') AS payment_month
        FROM customers c
-       JOIN users u ON u.id = c.created_by_user_id AND u.role = 'Agency'
+       JOIN users u ON u.id = c.created_by_user_id AND u.role = 'Partner'
        LEFT JOIN agencies a ON a.user_id = u.id
        JOIN commissions commission ON commission.user_id = u.id AND commission.service = c.service
        WHERE c.amount IS NOT NULL ${userFilter}
@@ -995,29 +1001,31 @@ class MySQLRepository {
   async getRoles():Promise<RoleDefinition[]>{return (await query<any[]>('SELECT * FROM roles ORDER BY type DESC, name')).map(toRole);}
 
   async createRole(data:Pick<RoleDefinition,'name'|'description'|'pageAccess'>):Promise<RoleDefinition>{
-    const name=data.name?.trim(); if(!name)throw new Error('Role name is required.');
+    const name=normalizePartnerName(data.name?.trim()||''); if(!name)throw new Error('Role name is required.');
     const roles=await this.getRoles(); if(roles.some(r=>r.name.toLowerCase()===name.toLowerCase()))throw new Error('A role with this name already exists.');
     const id=`role-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
-    await query('INSERT INTO roles (id,name,description,type,page_access) VALUES (?,?,?,?,?)',[id,name,data.description?.trim()||'','Custom',JSON.stringify([...new Set(data.pageAccess||[])])]);
+    await query('INSERT INTO roles (id,name,description,type,page_access) VALUES (?,?,?,?,?)',[id,name,data.description?.trim()||'','Custom',JSON.stringify(normalizePageAccess(data.pageAccess||[]))]);
     return (await this.getRoles()).find(r=>r.id===id)!;
   }
 
   async updateRole(id:string,data:Partial<Pick<RoleDefinition,'name'|'description'|'pageAccess'>>):Promise<RoleDefinition|null>{
     const roles=await this.getRoles(); const current=roles.find(r=>r.id===id); if(!current)return null;
-    const name=current.type==='System'?current.name:(data.name?.trim()||current.name);
+    const name=(current.type==='System'||current.name.toLowerCase()==='customer')?current.name:normalizePartnerName(data.name?.trim()||current.name);
     if(roles.some(r=>r.id!==id&&r.name.toLowerCase()===name.toLowerCase()))throw new Error('A role with this name already exists.');
-    await updateColumns('roles',id,{...data,name},{name:'name',description:'description',pageAccess:'page_access'},new Set(['pageAccess']));
+    const pageAccess = data.pageAccess === undefined ? undefined : normalizePageAccess(data.pageAccess);
+    await updateColumns('roles',id,{...data,name,pageAccess},{name:'name',description:'description',pageAccess:'page_access'},new Set(['pageAccess']));
     return (await this.getRoles()).find(r=>r.id===id)||null;
   }
 
   async deleteRole(id:string):Promise<boolean>{
     const role=(await this.getRoles()).find(r=>r.id===id); if(!role)return false; if(role.type==='System')throw new Error('System roles cannot be deleted.');
+    if(role.name.toLowerCase()==='customer')throw new Error('The default sign-up role cannot be deleted.');
     return (await query<ResultSetHeader>('DELETE FROM roles WHERE id=?',[id])).affectedRows>0;
   }
 
   async createInquiry(data:Omit<Inquiry,'id'|'status'|'created_at'>):Promise<Inquiry>{
     const id=`inq-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
-    await query('INSERT INTO inquiries (id,type,name,email,phone,subject,details) VALUES (?,?,?,?,?,?,?)',[id,data.type||'General',data.name,data.email,data.phone||'',data.subject||'',data.details]);
+    await query('INSERT INTO inquiries (id,type,name,email,phone,subject,details) VALUES (?,?,?,?,?,?,?)',[id,normalizePartnerName(data.type||'General'),data.name,data.email,data.phone||'',data.subject||'',data.details]);
     const rows=await query<any[]>('SELECT * FROM inquiries WHERE id=?',[id]); const row=rows[0]; return {...row,created_at:iso(row.created_at)};
   }
 
@@ -1054,7 +1062,7 @@ async function importLegacyJsonOnce():Promise<void>{
     for(const role of legacy.roles||[]){
       await query(`INSERT INTO roles (id,name,description,type,page_access,created_at,updated_at) VALUES (?,?,?,?,?,?,?)
         ON DUPLICATE KEY UPDATE description=VALUES(description), type=VALUES(type), page_access=VALUES(page_access), updated_at=VALUES(updated_at)`,
-        [role.id,role.name,role.description||'',role.type||'Custom',JSON.stringify(role.pageAccess||[]),new Date(role.createdAt),new Date(role.updatedAt||role.createdAt)]);
+        [role.id,normalizePartnerName(role.name),role.description||'',role.type||'Custom',JSON.stringify(normalizePageAccess(jsonArray(role.pageAccess))),new Date(role.createdAt),new Date(role.updatedAt||role.createdAt)]);
     }
   }
   await query('INSERT INTO app_migrations (migration_key) VALUES (?)',['legacy-json-v1']);

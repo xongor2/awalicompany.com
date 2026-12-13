@@ -56,6 +56,11 @@ export const api = {
     return handleResponse(res);
   },
 
+  async getProductGallery(id: string, signal?: AbortSignal): Promise<string[]> {
+    const res = await fetch(`${API_BASE}/shopping/products/${encodeURIComponent(id)}/gallery`, { headers: getAuthHeaders(), signal });
+    return handleResponse(res);
+  },
+
   async createProductCategory(name: string): Promise<ShoppingProductCategory> {
     const res = await fetch(`${API_BASE}/shopping/products/categories`, {
       method: 'POST', headers: getAuthHeaders(), body: JSON.stringify({ name }),
@@ -621,7 +626,7 @@ export const api = {
     return handleResponse(res);
   },
 
-  // Agencies
+  // Partners
   async getAgencies(params?: { search?: string; country?: string; city?: string; verified?: string | boolean; portal?: boolean }): Promise<Agency[]> {
     try {
       const query = new URLSearchParams();
@@ -630,7 +635,7 @@ export const api = {
       if (params?.city && params.city !== 'All') query.append('city', params.city);
       if (params?.verified !== undefined && params.verified !== 'All') query.append('verified', String(params.verified));
       if (params?.portal) query.append('portal', 'true');
-      const res = await fetch(`${API_BASE}/agencies?${query.toString()}`, params?.portal ? { headers: getAuthHeaders() } : undefined);
+      const res = await fetch(`${API_BASE}/partners?${query.toString()}`, params?.portal ? { headers: getAuthHeaders() } : undefined);
       if (res.ok) {
         return await res.json();
       }
@@ -665,7 +670,7 @@ export const api = {
   },
 
   async createAgency(data: AgencyPayload): Promise<Agency> {
-    const res = await fetch(`${API_BASE}/agencies`, {
+    const res = await fetch(`${API_BASE}/partners`, {
       method: 'POST',
       headers: getAuthHeaders(),
       body: JSON.stringify(data)
@@ -674,7 +679,7 @@ export const api = {
   },
 
   async updateAgency(id: string, data: Partial<Agency>): Promise<Agency> {
-    const res = await fetch(`${API_BASE}/agencies/${id}`, {
+    const res = await fetch(`${API_BASE}/partners/${id}`, {
       method: 'PUT',
       headers: getAuthHeaders(),
       body: JSON.stringify(data)
@@ -683,7 +688,7 @@ export const api = {
   },
 
   async deleteAgency(id: string): Promise<{ message: string }> {
-    const res = await fetch(`${API_BASE}/agencies/${id}`, {
+    const res = await fetch(`${API_BASE}/partners/${id}`, {
       method: 'DELETE',
       headers: getAuthHeaders()
     });

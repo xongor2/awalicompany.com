@@ -6,6 +6,7 @@ interface OrderRow extends RowDataPacket {
   id: string;
   created_by_user_id: string | null;
   customer_name: string;
+  customer_email: string | null;
   status: ShoppingOrderStatus;
   total: string;
   created_at: Date;
@@ -59,6 +60,7 @@ async function getDetails(id: string): Promise<ShoppingOrderDetails | null> {
   const items = await query<ItemRow[]>('SELECT * FROM shopping_order_items WHERE order_id = ? ORDER BY product_name, product_id', [id]);
   return {
     ...toOrder(row),
+    customerEmail: row.customer_email,
     items: items.map(item => ({
       productId: item.product_id, productName: item.product_name, unitPrice: Number(item.unit_price), quantity: item.quantity,
     })),
@@ -80,8 +82,8 @@ export const shoppingOrders = {
   async create(input: ShoppingOrderInput, userId: string): Promise<ShoppingOrderDetails> {
     try {
       await transaction(async connection => {
-        await connection.execute('INSERT INTO shopping_orders (id, customer_name, created_by_user_id) VALUES (?, ?, ?)',
-          [input.id, input.customerName, userId]);
+        await connection.execute('INSERT INTO shopping_orders (id, customer_name, customer_email, created_by_user_id) VALUES (?, ?, ?, ?)',
+          [input.id, input.customerName, input.customerEmail, userId]);
 
         let totalCents = 0n;
         const sortedItems = [...input.items].sort((a, b) => a.productId.localeCompare(b.productId));
@@ -102,13 +104,14 @@ export const shoppingOrders = {
         }
         await connection.execute('UPDATE shopping_orders SET total = ? WHERE id = ?',
           [(Number(totalCents) / 100).toFixed(2), input.id]);
+        await connection.execute("INSERT INTO shopping_order_emails (order_id, order_status) VALUES (?, 'Pending')", [input.id]);
       });
     } catch (error) {
       if (typeof error !== 'object' || error === null || !('code' in error) || error.code !== 'ER_DUP_ENTRY') throw error;
       const [existing] = await query<OrderRow[]>('SELECT * FROM shopping_orders WHERE id = ? AND created_by_user_id = ?', [input.id, userId]);
       const saved = existing && await getDetails(input.id);
       const submitted = new Map(input.items.map(item => [item.productId, item.quantity]));
-      if (!saved || saved.customerName !== input.customerName || saved.items.length !== submitted.size ||
+      if (!saved || saved.customerName !== input.customerName || saved.customerEmail !== input.customerEmail || saved.items.length !== submitted.size ||
         saved.items.some(item => submitted.get(item.productId) !== item.quantity)) {
         throw new ShoppingOrderError('This order reference has already been used. Close the form and start a new order.');
       }
@@ -135,6 +138,9 @@ export const shoppingOrders = {
         }
       }
       await connection.execute('UPDATE shopping_orders SET status = ? WHERE id = ?', [status, id]);
+      if (status === 'Completed' && order.customer_email) {
+        await connection.execute("INSERT INTO shopping_order_emails (order_id, order_status) VALUES (?, 'Completed')", [id]);
+      }
       return true;
     });
     return found ? getDetails(id) : null;

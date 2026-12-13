@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { PublicHeader } from '../../components/public/PublicHeader';
 import { HeroSection } from '../../components/public/HeroSection';
 import { ServicesSection } from '../../components/public/ServicesSection';
@@ -29,11 +29,17 @@ export type PublicPageKey =
   | 'health'
   | 'education'
   | 'real-estate'
-  | 'agencies'
+  | 'partners'
   | 'service'
   | 'our-story'
   | 'blog'
   | 'contact';
+
+const getPublicPage = (): PublicPageKey => {
+  const path = window.location.pathname.replace(/\/$/, '');
+  if (path === '/partners' || path === '/agencies') return 'partners';
+  return window.history.state?.publicPage ?? 'home';
+};
 
 const popupPageCategory = (page: PublicPageKey): QuickPopupDisplayPage | null => {
   switch (page) {
@@ -53,24 +59,40 @@ export const LandingPageContainer: React.FC<LandingPageContainerProps> = ({
   onOpenPortal,
   onNavigateCMSBlog,
 }) => {
-  const [currentPage, setCurrentPage] = useState<PublicPageKey>('home');
+  const [currentPage, setCurrentPage] = useState(getPublicPage);
   const [selectedProperty, setSelectedProperty] = useState<Property | null>(null);
 
+  useEffect(() => {
+    const syncPublicPage = () => {
+      const page = getPublicPage();
+      if (page === 'partners' && window.location.pathname !== '/partners') {
+        const { search, hash } = window.location;
+        window.history.replaceState({ publicPage: page }, '', `/partners${search}${hash}`);
+      }
+      setSelectedProperty(null);
+      setCurrentPage(page);
+    };
+    syncPublicPage();
+    window.addEventListener('popstate', syncPublicPage);
+    return () => window.removeEventListener('popstate', syncPublicPage);
+  }, []);
+
   const handleNavigate = (page: string) => {
-    setSelectedProperty(null);
-    // If 'service' is requested anywhere, map it seamlessly to consulting
-    if (page === 'service') {
-      setCurrentPage('consulting');
-    } else {
-      setCurrentPage(page as PublicPageKey);
+    const nextPage = (page === 'service' ? 'consulting' : page) as PublicPageKey;
+    if (nextPage !== currentPage) {
+      if (nextPage === 'partners' || currentPage === 'partners') {
+        window.history.replaceState({ publicPage: currentPage }, '');
+        window.history.pushState({ publicPage: nextPage }, '', nextPage === 'partners' ? '/partners' : '/');
+      }
+      setCurrentPage(nextPage);
     }
+    setSelectedProperty(null);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleSelectFeaturedProperty = (prop: Property) => {
+    handleNavigate('real-estate');
     setSelectedProperty(prop);
-    setCurrentPage('real-estate');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   return (
@@ -127,7 +149,7 @@ export const LandingPageContainer: React.FC<LandingPageContainerProps> = ({
             selectedProperty={selectedProperty}
             onClearSelectedProperty={() => setSelectedProperty(null)}
           />
-        ) : currentPage === 'agencies' ? (
+        ) : currentPage === 'partners' ? (
           <AgenciesPage
             onNavigateHome={() => handleNavigate('home')}
             onNavigate={handleNavigate}

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { BrandLogo } from '../common/BrandLogo';
 import { useToast } from '../ui/Toast';
+import { useLanguage } from '../../context/LanguageContext';
 
 export interface PublicFooterProps {
   onNavigate?: (page: string) => void;
@@ -10,6 +11,7 @@ export const PublicFooter: React.FC<PublicFooterProps> = ({ onNavigate }) => {
   const [email, setEmail] = useState('');
   const [isSubscribed, setIsSubscribed] = useState(false);
   const { showToast } = useToast();
+  const { t } = useLanguage();
 
   const handleSubscribe = (e: React.FormEvent) => {
     e.preventDefault();
@@ -93,10 +95,10 @@ export const PublicFooter: React.FC<PublicFooterProps> = ({ onNavigate }) => {
               <li>
                 <button
                   type="button"
-                  onClick={() => handleLinkClick('agencies')}
+                  onClick={() => handleLinkClick('partners')}
                   className="hover:text-white transition-colors cursor-pointer text-left font-normal"
                 >
-                  Agencies
+                  {t('nav.partners')}
                 </button>
               </li>
               <li>

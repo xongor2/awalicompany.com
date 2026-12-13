@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { shoppingCatalog } from '../../DataBase/shoppingCatalog.ts';
 import type { ShoppingProductInput } from '../../DataBase/models.ts';
+import { MAX_PRODUCT_GALLERY_IMAGES, MAX_PRODUCT_GALLERY_IMAGE_LENGTH, MAX_PRODUCT_THUMBNAIL_LENGTH } from '../../DataBase/shoppingProductMedia.ts';
 import { asyncHandler } from '../middleware/asyncHandler.ts';
 import { authMiddleware, AuthenticatedRequest } from '../middleware/authMiddleware.ts';
 
@@ -18,11 +19,23 @@ const text = (value: unknown) => typeof value === 'string' ? value.trim() : '';
 const hasDatabaseCode = (error: unknown, code: string) =>
   typeof error === 'object' && error !== null && 'code' in error && error.code === code;
 
-function parseProduct(body: Record<string, unknown> = {}): ShoppingProductInput {
+function isProductImage(value: unknown, maxLength: number): value is string {
+  if (typeof value !== 'string' || value.length > maxLength) return false;
+  const prefix = /^data:image\/(jpeg|png|webp);base64,/.exec(value);
+  if (!prefix) return false;
+  const encoded = value.slice(prefix[0].length);
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(encoded) || encoded.length % 4 !== 0) return false;
+  const bytes = Buffer.from(encoded, 'base64');
+  if (prefix[1] === 'jpeg') return bytes.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff]));
+  if (prefix[1] === 'png') return bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+  return bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WEBP';
+}
+
+function parseProduct(body: Record<string, unknown>, editing: boolean): ShoppingProductInput {
   const name = text(body.name);
   const categoryId = text(body.categoryId);
   const description = text(body.description);
-  const { price, stockQuantity } = body;
+  const { price, stockQuantity, thumbnail, gallery } = body;
 
   if (!name || name.length > 191) throw new Error('Enter a product name up to 191 characters.');
   if (!categoryId || categoryId.length > 64) throw new Error('Choose a product category.');
@@ -35,10 +48,23 @@ function parseProduct(body: Record<string, unknown> = {}): ShoppingProductInput 
   if (typeof stockQuantity !== 'number' || !Number.isInteger(stockQuantity) || stockQuantity < 0 || stockQuantity > 4294967295) {
     throw new Error('Enter a valid whole number for stock quantity.');
   }
-  return { name, categoryId, description, price, stockQuantity };
+  if ((!editing || thumbnail !== undefined) && !isProductImage(thumbnail, MAX_PRODUCT_THUMBNAIL_LENGTH)) {
+    throw new Error('Choose a valid JPG, PNG, or WebP thumbnail.');
+  }
+  if (gallery !== undefined && (!Array.isArray(gallery) || gallery.length > MAX_PRODUCT_GALLERY_IMAGES ||
+    !gallery.every(image => isProductImage(image, MAX_PRODUCT_GALLERY_IMAGE_LENGTH)))) {
+    throw new Error(`The gallery accepts up to ${MAX_PRODUCT_GALLERY_IMAGES} valid JPG, PNG, or WebP photos.`);
+  }
+  return { name, categoryId, description, price, stockQuantity, thumbnail: thumbnail as string | undefined, gallery };
 }
 
 shoppingProductRouter.get('/', asyncHandler(async (_req, res) => res.json(await shoppingCatalog.list())));
+
+shoppingProductRouter.get('/:id/gallery', asyncHandler(async (req, res) => {
+  const gallery = await shoppingCatalog.getGallery(req.params.id);
+  if (!gallery) return res.status(404).json({ error: 'Product not found.' });
+  return res.json(gallery);
+}));
 
 shoppingProductRouter.post('/categories', asyncHandler(async (req, res) => {
   const name = text(req.body?.name);
@@ -54,7 +80,7 @@ shoppingProductRouter.post('/categories', asyncHandler(async (req, res) => {
 const saveProduct = (editing: boolean) => asyncHandler(async (req, res) => {
   let input: ShoppingProductInput;
   try {
-    input = parseProduct(req.body ?? {});
+    input = parseProduct(req.body ?? {}, editing);
   } catch (error) {
     return res.status(400).json({ error: (error as Error).message });
   }

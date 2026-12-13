@@ -13,7 +13,7 @@ This folder contains the complete backend REST API application built with **Node
   - `authRoutes.ts`: `/api/auth` (login, register, me, logout, users)
   - `propertyRoutes.ts`: `/api/properties` (CRUD for real estate properties)
   - `serviceRoutes.ts`: `/api/services` (CRUD for consulting & education services)
-  - `agencyRoutes.ts`: `/api/agencies` (CRUD and registration for partner agencies)
+  - `agencyRoutes.ts`: `/api/partners` (partner directory and registration)
   - `blogRoutes.ts`: `/api/blogs` (articles and industry insights)
   - `inquiryRoutes.ts`: `/api/inquiries` and `/api/newsletter` (customer leads & newsletter subscribers)
   - `statsRoutes.ts`: `/api/stats` (analytics and metrics for the dashboard)

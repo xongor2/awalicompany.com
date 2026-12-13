@@ -137,7 +137,10 @@ export const RolesPage: React.FC = () => {
                           <ShieldCheck className="h-5 w-5" />
                         </span>
                         <div>
-                          <p className="text-sm font-bold text-[#151A46] dark:text-white">{role.name}</p>
+                          <p className="text-sm font-bold text-[#151A46] dark:text-white">
+                            {role.name}
+                            {role.name.toLowerCase() === 'customer' && <span className="ml-2 text-xs font-medium text-[#5F667A] dark:text-[#AEB4C7]">Default for sign-up</span>}
+                          </p>
                           <p className="mt-0.5 max-w-sm text-[11px] text-[#8A90A2]">{role.description || 'No description provided.'}</p>
                         </div>
                       </div>
@@ -161,7 +164,7 @@ export const RolesPage: React.FC = () => {
                             setIsFormOpen(true);
                           }
                         },
-                        ...(role.type === 'Custom'
+                        ...(role.type === 'Custom' && role.name.toLowerCase() !== 'customer'
                           ? [{
                               label: 'Delete Role',
                               icon: <Trash2 className="h-4 w-4 text-rose-500" />,

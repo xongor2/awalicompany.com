@@ -35,7 +35,7 @@ const normalizeThumbnail = (value: unknown): string | null => {
 
 educationRouter.get('/', optionalAuth, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
   const search = typeof req.query.search === 'string' ? req.query.search.trim().toLowerCase() : '';
-  const isAgencyPortal = req.query.portal === 'true' && req.user?.role === 'Agency';
+  const isAgencyPortal = req.query.portal === 'true' && req.user?.role === 'Partner';
   let opportunities = await db.getEducationOpportunities(isAgencyPortal ? { createdByUserId: req.user!.id } : undefined);
   if (search) {
     opportunities = opportunities.filter(item =>
@@ -48,7 +48,7 @@ educationRouter.get('/', optionalAuth, asyncHandler(async (req: AuthenticatedReq
 }));
 
 educationRouter.post('/', authMiddleware, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
-  if (!req.user || !['Admin', 'Agency'].includes(req.user.role)) {
+  if (!req.user || !['Admin', 'Partner'].includes(req.user.role)) {
     return res.status(403).json({ error: 'Forbidden: This account cannot add education opportunities.' });
   }
 
@@ -75,13 +75,13 @@ educationRouter.post('/', authMiddleware, asyncHandler(async (req: Authenticated
 }));
 
 educationRouter.put('/:id', authMiddleware, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
-  if (!req.user || !['Admin', 'Agency'].includes(req.user.role)) {
+  if (!req.user || !['Admin', 'Partner'].includes(req.user.role)) {
     return res.status(403).json({ error: 'Forbidden: This account cannot update education opportunities.' });
   }
 
   const current = await db.getEducationOpportunityById(req.params.id);
   if (!current) return res.status(404).json({ error: 'Education opportunity not found.' });
-  if (req.user.role === 'Agency' && current.createdByUserId !== req.user.id) {
+  if (req.user.role === 'Partner' && current.createdByUserId !== req.user.id) {
     return res.status(403).json({ error: 'Forbidden: You can only update education opportunities you created.' });
   }
 
@@ -111,12 +111,12 @@ educationRouter.put('/:id', authMiddleware, asyncHandler(async (req: Authenticat
 }));
 
 educationRouter.delete('/:id', authMiddleware, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
-  if (!req.user || !['Admin', 'Agency'].includes(req.user.role)) {
+  if (!req.user || !['Admin', 'Partner'].includes(req.user.role)) {
     return res.status(403).json({ error: 'Forbidden: This account cannot delete education opportunities.' });
   }
   const current = await db.getEducationOpportunityById(req.params.id);
   if (!current) return res.status(404).json({ error: 'Education opportunity not found.' });
-  if (req.user.role === 'Agency' && current.createdByUserId !== req.user.id) {
+  if (req.user.role === 'Partner' && current.createdByUserId !== req.user.id) {
     return res.status(403).json({ error: 'Forbidden: You can only delete education opportunities you created.' });
   }
   if (!await db.deleteEducationOpportunity(req.params.id)) {

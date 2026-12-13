@@ -35,7 +35,7 @@ const parseCommission = (
 };
 
 commissionRouter.get('/', asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
-  if (!req.user || !['Admin', 'Agency'].includes(req.user.role)) {
+  if (!req.user || !['Admin', 'Partner'].includes(req.user.role)) {
     return res.status(403).json({ error: 'Forbidden: This account cannot view commissions.' });
   }
   const search = typeof req.query.search === 'string' ? req.query.search.trim().slice(0, 191) : undefined;
@@ -43,7 +43,7 @@ commissionRouter.get('/', asyncHandler(async (req: AuthenticatedRequest, res: Re
   return res.json(await db.getCommissions({
     search,
     service,
-    userId: req.user.role === 'Agency' ? req.user.id : undefined,
+    userId: req.user.role === 'Partner' ? req.user.id : undefined,
   }));
 }));
 
@@ -52,12 +52,12 @@ commissionRouter.post('/', asyncHandler(async (req: AuthenticatedRequest, res: R
   const userId = typeof req.body?.userId === 'string' ? req.body.userId.trim() : '';
   const requested: unknown[] = Array.isArray(req.body?.commissions) ? req.body.commissions : [];
   if (!userId || requested.length === 0 || requested.length > SERVICES.length) {
-    return res.status(400).json({ error: 'Select an Agency user and add at least one commission.' });
+    return res.status(400).json({ error: 'Select a Partner user and add at least one commission.' });
   }
 
   const user = await db.getUserById(userId);
-  if (!user || user.role !== 'Agency') {
-    return res.status(400).json({ error: 'Commissions can only be assigned to users with the Agency role.' });
+  if (!user || user.role !== 'Partner') {
+    return res.status(400).json({ error: 'Commissions can only be assigned to users with the Partner role.' });
   }
 
   const commissions = requested.map(item => parseCommission(item, true));

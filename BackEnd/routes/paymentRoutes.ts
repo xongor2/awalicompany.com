@@ -8,13 +8,13 @@ export const paymentRouter = Router();
 paymentRouter.use(authMiddleware);
 
 // Payments are calculated from completed customer amounts and the commission
-// configured for that Agency user and service.
+// configured for that Partner user and service.
 paymentRouter.get('/', asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
-  if (!req.user || !['Admin', 'Agency'].includes(req.user.role)) {
-    return res.status(403).json({ error: 'Forbidden: This account cannot view Agency payments.' });
+  if (!req.user || !['Admin', 'Partner'].includes(req.user.role)) {
+    return res.status(403).json({ error: 'Forbidden: This account cannot view Partner payments.' });
   }
 
   return res.json(await db.getAgencyPayments({
-    userId: req.user.role === 'Agency' ? req.user.id : undefined,
+    userId: req.user.role === 'Partner' ? req.user.id : undefined,
   }));
 }));

@@ -15,7 +15,7 @@ const PAGE_ORDER: NavSection[] = [
   'services',
   ...shoppingSections.map(page => page.id),
   'quotations',
-  'agencies',
+  'partners',
   'payments',
   'customers',
   'commissions',

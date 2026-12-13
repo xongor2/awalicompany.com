@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
-import { Package, Pencil, Plus, Search, Tags } from 'lucide-react';
+import { ImagePlus, Package, Pencil, Plus, Search, Tags, X } from 'lucide-react';
 import type { ShoppingCatalog, ShoppingProduct } from '../../../../DataBase/models.ts';
+import { MAX_PRODUCT_GALLERY_IMAGES } from '../../../../DataBase/shoppingProductMedia.ts';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
@@ -11,6 +12,7 @@ import { Modal } from '../../components/ui/Modal';
 import { Select } from '../../components/ui/Select';
 import { Textarea } from '../../components/ui/Textarea';
 import { api } from '../../services/api';
+import { prepareProductImage, PRODUCT_IMAGE_TYPES } from '../../utils/productImage';
 
 const emptyDraft = { name: '', categoryId: '', description: '', price: '', stockQuantity: '0' };
 const formatPrice = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
@@ -28,6 +30,13 @@ export function ProductsPage() {
   const [categoryName, setCategoryName] = useState('');
   const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [thumbnail, setThumbnail] = useState('');
+  const [thumbnailChanged, setThumbnailChanged] = useState(false);
+  const [gallery, setGallery] = useState<string[]>();
+  const [galleryChanged, setGalleryChanged] = useState(false);
+  const [galleryError, setGalleryError] = useState('');
+  const [galleryAttempt, setGalleryAttempt] = useState(0);
+  const [preparingImages, setPreparingImages] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -38,6 +47,17 @@ export function ProductsPage() {
     });
     return () => controller.abort();
   }, [loadAttempt]);
+
+  useEffect(() => {
+    if (!editingId) return;
+    const controller = new AbortController();
+    api.getProductGallery(editingId, controller.signal).then(result => {
+      if (!controller.signal.aborted) setGallery(result);
+    }).catch(error => {
+      if (!controller.signal.aborted) setGalleryError(getErrorMessage(error, 'Could not load gallery photos.'));
+    });
+    return () => controller.abort();
+  }, [editingId, galleryAttempt]);
 
   const categories = catalog?.categories ?? [];
   const categoryOptions = categories.map(category => ({ value: category.id, label: category.name }));
@@ -54,6 +74,11 @@ export function ProductsPage() {
   function openProduct(product?: ShoppingProduct) {
     setEditingId(product?.id);
     setDraft(product ? { ...product, price: String(product.price), stockQuantity: String(product.stockQuantity) } : emptyDraft);
+    setThumbnail(product?.thumbnail ?? '');
+    setThumbnailChanged(false);
+    setGallery(product ? undefined : []);
+    setGalleryChanged(false);
+    setGalleryError('');
     setFormError('');
     setDialog('product');
   }
@@ -65,9 +90,37 @@ export function ProductsPage() {
   }
 
   function closeDialog() {
-    if (saving) return;
+    if (saving || preparingImages) return;
     setFormError('');
+    if (dialog === 'product') setEditingId(undefined);
     setDialog(dialog === 'product-category' ? 'product' : null);
+  }
+
+  async function addImages(input: HTMLInputElement, isThumbnail: boolean) {
+    const files = Array.from(input.files ?? []);
+    input.value = '';
+    if (!files.length) return;
+    setFormError('');
+    if (!isThumbnail && files.length + (gallery?.length ?? 0) > MAX_PRODUCT_GALLERY_IMAGES) {
+      setFormError(`You can add up to ${MAX_PRODUCT_GALLERY_IMAGES} gallery photos.`);
+      return;
+    }
+    setPreparingImages(true);
+    try {
+      const images: string[] = [];
+      for (const file of files) images.push(await prepareProductImage(file, isThumbnail));
+      if (isThumbnail) {
+        setThumbnail(images[0]);
+        setThumbnailChanged(true);
+      } else {
+        setGallery(current => [...(current ?? []), ...images]);
+        setGalleryChanged(true);
+      }
+    } catch (error) {
+      setFormError(getErrorMessage(error, 'Could not prepare the selected images.'));
+    } finally {
+      setPreparingImages(false);
+    }
   }
 
   async function saveCategory(event: FormEvent<HTMLFormElement>) {
@@ -95,6 +148,11 @@ export function ProductsPage() {
 
   async function saveProduct(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (saving || preparingImages) return;
+    if (!editingId && !thumbnail) {
+      setFormError('Choose a product thumbnail.');
+      return;
+    }
     setSaving(true);
     setFormError('');
     try {
@@ -104,6 +162,8 @@ export function ProductsPage() {
         description: draft.description.trim(),
         price: Number(draft.price),
         stockQuantity: Number(draft.stockQuantity),
+        thumbnail: thumbnailChanged ? thumbnail : undefined,
+        gallery: galleryChanged ? gallery : undefined,
       }, editingId);
       setCatalog(current => current && {
         ...current,
@@ -111,6 +171,7 @@ export function ProductsPage() {
       });
       setSearch('');
       setCategoryFilter('');
+      setEditingId(undefined);
       setDialog(null);
     } catch (error) {
       setFormError(getErrorMessage(error, 'Could not save the product.'));
@@ -165,8 +226,15 @@ export function ProductsPage() {
                 {products.map(product => (
                   <tr key={product.id} className="hover:bg-[#F8F9FC] dark:hover:bg-[#101538]">
                     <td className="min-w-52 px-5 py-4">
-                      <p className="font-semibold">{product.name}</p>
-                      {product.description && <p className="mt-1 line-clamp-2 max-w-sm break-words text-xs text-[#5F667A] dark:text-[#AEB4C7]">{product.description}</p>}
+                      <div className="flex items-center gap-3">
+                        {product.thumbnail ? <img src={product.thumbnail} alt="" loading="lazy" className="h-12 w-12 shrink-0 rounded-lg object-cover" /> : (
+                          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-lg bg-[#F0F2F7] text-[#5F667A] dark:bg-[#252B5C] dark:text-[#AEB4C7]" aria-hidden="true"><Package size={18} /></span>
+                        )}
+                        <div className="min-w-0">
+                          <p className="break-words font-semibold">{product.name}</p>
+                          {product.description && <p className="mt-1 line-clamp-2 max-w-sm break-words text-xs text-[#5F667A] dark:text-[#AEB4C7]">{product.description}</p>}
+                        </div>
+                      </div>
                     </td>
                     <td className={columnClass}><span className="rounded-full bg-[#FFF1E6] px-2.5 py-1 text-xs font-medium text-[#994400] dark:bg-[#FF7817]/15 dark:text-[#FFAE75]">{categoryNames.get(product.categoryId)}</span></td>
                     <td className={columnClass}>{formatPrice.format(product.price)}</td>
@@ -189,7 +257,7 @@ export function ProductsPage() {
       <Modal isOpen={dialog !== null} onClose={closeDialog} maxWidth="lg"
         title={isProductForm ? (editingId ? 'Edit Product' : 'Add Product') : 'Add Category'}>
         <form className="space-y-4" onSubmit={isProductForm ? saveProduct : saveCategory}>
-          <fieldset disabled={saving} className="min-w-0 space-y-4">
+          <fieldset disabled={saving || preparingImages} className="min-w-0 space-y-4">
             {isProductForm ? (
               <>
                 <Input label="Product Name" value={draft.name} maxLength={191} required placeholder="e.g. Cotton T-shirt" onChange={event => updateDraft('name', event.target.value)} />
@@ -203,15 +271,49 @@ export function ProductsPage() {
                   <Input label="Stock Quantity" type="number" min="0" max="4294967295" step="1" required value={draft.stockQuantity} onChange={event => updateDraft('stockQuantity', event.target.value)} />
                 </div>
                 <Textarea label="Description (optional)" value={draft.description} maxLength={3000} placeholder="Describe the product" onChange={event => updateDraft('description', event.target.value)} />
+                <div className="space-y-2 border-t border-[#D9DDE8] pt-4 dark:border-[#252B5C]">
+                  <Input label="Thumbnail" type="file" accept={PRODUCT_IMAGE_TYPES}
+                    helperText="Main product image. JPG, PNG, or WebP up to 8 MB."
+                    onChange={event => void addImages(event.currentTarget, true)} />
+                  {thumbnail && <img src={thumbnail} alt="Thumbnail preview" className="h-24 w-24 rounded-lg object-cover" />}
+                </div>
+                <div className="space-y-2">
+                  {gallery !== undefined ? (
+                    <>
+                      <Input label="Gallery (optional)" type="file" accept={PRODUCT_IMAGE_TYPES} multiple
+                        disabled={gallery.length >= MAX_PRODUCT_GALLERY_IMAGES}
+                        helperText={`${gallery.length} of ${MAX_PRODUCT_GALLERY_IMAGES} photos. JPG, PNG, or WebP up to 8 MB each.`}
+                        onChange={event => void addImages(event.currentTarget, false)} />
+                      {gallery.length > 0 && <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+                        {gallery.map((image, index) => <li key={index} className="relative">
+                          <img src={image} alt={`Gallery photo ${index + 1}`} className="aspect-square w-full rounded-lg object-cover" />
+                          <button type="button" className="absolute right-1 top-1 rounded-full bg-[#151A46] p-1.5 text-white focus-visible:outline-2 focus-visible:outline-[#FF7817]"
+                            aria-label={`Remove gallery photo ${index + 1}`} onClick={() => {
+                              setGallery(current => current?.filter((_, i) => i !== index));
+                              setGalleryChanged(true);
+                            }}>
+                            <X size={14} />
+                          </button>
+                        </li>)}
+                      </ul>}
+                    </>
+                  ) : galleryError ? (
+                    <div className="space-y-2">
+                      <p role="alert" className="text-sm text-rose-700 dark:text-rose-300">{galleryError}</p>
+                      <Button type="button" size="sm" variant="secondary" onClick={() => { setGalleryError(''); setGalleryAttempt(attempt => attempt + 1); }}>Retry Gallery</Button>
+                    </div>
+                  ) : <p role="status" className="text-sm">Loading gallery photos…</p>}
+                </div>
               </>
             ) : (
               <Input label="Category Name" value={categoryName} maxLength={100} required placeholder="e.g. Clothing" onChange={event => setCategoryName(event.target.value)} />
             )}
           </fieldset>
           {formError && <p role="alert" className="text-sm text-rose-700 dark:text-rose-300">{formError}</p>}
+          {preparingImages && <p role="status" className="flex items-center gap-2 text-sm"><ImagePlus size={16} /> Preparing images…</p>}
           <div className="flex justify-end gap-2 border-t border-[#D9DDE8] pt-4 dark:border-[#252B5C]">
-            <Button type="button" variant="secondary" disabled={saving} onClick={closeDialog}>Cancel</Button>
-            <Button type="submit" variant="accent" isLoading={saving}>{isProductForm ? 'Save Product' : 'Save Category'}</Button>
+            <Button type="button" variant="secondary" disabled={saving || preparingImages} onClick={closeDialog}>Cancel</Button>
+            <Button type="submit" variant="accent" disabled={preparingImages} isLoading={saving}>{isProductForm ? 'Save Product' : 'Save Category'}</Button>
           </div>
         </form>
       </Modal>

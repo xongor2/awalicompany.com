@@ -8,14 +8,14 @@ export const InvoicesPage: React.FC = () => (
   <div className="space-y-6">
     <PageHeader
       title="Invoices"
-      subtitle="Review and manage invoices connected to agency customers."
+      subtitle="Review and manage invoices connected to partner customers."
     />
 
     <Card noPadding>
       <EmptyState
         icon={<ReceiptText className="h-8 w-8" />}
         title="No invoices yet"
-        description="Invoices created for agency customers will appear here."
+        description="Invoices created for partner customers will appear here."
       />
     </Card>
   </div>

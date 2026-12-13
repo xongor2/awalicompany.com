@@ -4,7 +4,7 @@ export interface User {
   email: string;
   password_hash: string;
   password_salt: string;
-  role: 'Admin' | 'Agent' | 'Agency' | 'Client';
+  role: 'Admin' | 'Agent' | 'Partner' | 'Client' | 'Customer';
   status: 'Active' | 'Pending' | 'Inactive';
   profile_image: string;
   phone?: string;
@@ -255,7 +255,7 @@ export interface RoleDefinition {
 
 export interface Inquiry {
   id: string;
-  type: 'Property' | 'Consulting' | 'Health' | 'Education' | 'Agency' | 'General';
+  type: 'Property' | 'Consulting' | 'Health' | 'Education' | 'Partner' | 'General';
   name: string;
   email: string;
   phone?: string;
@@ -275,10 +275,13 @@ export interface ShoppingProductInput {
   description: string;
   price: number;
   stockQuantity: number;
+  thumbnail?: string;
+  gallery?: string[];
 }
 
-export interface ShoppingProduct extends ShoppingProductInput {
+export interface ShoppingProduct extends Omit<ShoppingProductInput, 'thumbnail' | 'gallery'> {
   id: string;
+  thumbnail: string | null;
 }
 
 export interface ShoppingCatalog {
@@ -291,6 +294,7 @@ export type ShoppingOrderStatus = 'Pending' | 'Completed' | 'Cancelled';
 export interface ShoppingOrderInput {
   id: string;
   customerName: string;
+  customerEmail: string;
   items: { productId: string; quantity: number }[];
 }
 
@@ -303,6 +307,7 @@ export interface ShoppingOrder {
 }
 
 export interface ShoppingOrderDetails extends ShoppingOrder {
+  customerEmail: string | null;
   items: { productId: string; productName: string; quantity: number; unitPrice: number }[];
 }
 

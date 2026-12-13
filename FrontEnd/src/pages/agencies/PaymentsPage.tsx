@@ -73,7 +73,7 @@ export const PaymentsPage: React.FC = () => {
     <div className="space-y-6">
       <PageHeader
         title="Payments"
-        subtitle="Monthly Agency commissions calculated from completed customer services."
+        subtitle="Monthly Partner commissions calculated from completed customer services."
       />
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
@@ -111,7 +111,7 @@ export const PaymentsPage: React.FC = () => {
           <SearchInput
             value={search}
             onChange={setSearch}
-            placeholder="Search Agency, month, or customer..."
+            placeholder="Search Partner, month, or customer..."
             width="w-full sm:w-96"
           />
           <p className="text-sm font-medium text-[#5F667A] dark:text-[#8A90A2]">
@@ -129,7 +129,7 @@ export const PaymentsPage: React.FC = () => {
             icon={<CreditCard className="h-8 w-8" />}
             title={search ? 'No matching payments' : 'No payments yet'}
             description={search
-              ? 'Try a different Agency, month, or customer name.'
+              ? 'Try a different Partner, month, or customer name.'
               : 'Payments appear after a customer service amount and its matching commission have been recorded.'}
           />
         ) : (
@@ -137,7 +137,7 @@ export const PaymentsPage: React.FC = () => {
             <table className="w-full min-w-[920px] text-left">
               <thead className="bg-[#F7F8FB] text-xs uppercase tracking-wide text-[#5F667A] dark:bg-[#0B1030] dark:text-[#8A90A2]">
                 <tr>
-                  <th className="px-6 py-4 font-semibold">Agency</th>
+                  <th className="px-6 py-4 font-semibold">Partner</th>
                   <th className="px-6 py-4 font-semibold">Month</th>
                   <th className="px-6 py-4 font-semibold">Customers</th>
                   <th className="px-6 py-4 font-semibold">Service Amount</th>

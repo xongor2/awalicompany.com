@@ -14,11 +14,11 @@ export const ROLE_PAGES = [
   { ...shoppingHome, description: 'Shopping section access' },
   ...shoppingChildren,
   { id: 'quotations', label: 'Quotations', description: 'Customer quotation management', icon: ScrollText },
-  { id: 'agencies', label: 'Agencies', description: 'Partner agency directory', icon: ShieldCheck },
-  { id: 'payments', label: 'Payments', description: 'Agency payment records', icon: CreditCard },
-  { id: 'customers', label: 'Customers', description: 'Agency customer records', icon: ContactRound },
-  { id: 'commissions', label: 'Commissions', description: 'Agency service commission rules', icon: BadgePercent },
-  { id: 'invoices', label: 'Invoices', description: 'Agency billing and invoices', icon: ReceiptText },
+  { id: 'partners', label: 'Partners', description: 'Partner directory', icon: ShieldCheck },
+  { id: 'payments', label: 'Payments', description: 'Partner payment records', icon: CreditCard },
+  { id: 'customers', label: 'Customers', description: 'Partner customer records', icon: ContactRound },
+  { id: 'commissions', label: 'Commissions', description: 'Partner service commission rules', icon: BadgePercent },
+  { id: 'invoices', label: 'Invoices', description: 'Partner billing and invoices', icon: ReceiptText },
   { id: 'settings', label: 'Settings', description: 'System preferences and configuration', icon: Settings },
   { id: 'blogs', label: 'Blogs', description: 'Articles and categories', icon: Newspaper },
   { id: 'quick-popup', label: 'Quick Pop Up', description: 'Website popup campaigns and display rules', icon: Megaphone },
@@ -35,6 +35,7 @@ interface RoleFormModalProps {
 }
 
 export const RoleFormModal: React.FC<RoleFormModalProps> = ({ isOpen, role, onClose, onSubmit }) => {
+  const isDefaultRole = role?.name.toLowerCase() === 'customer';
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [pageAccess, setPageAccess] = useState<string[]>([]);
@@ -108,14 +109,14 @@ export const RoleFormModal: React.FC<RoleFormModalProps> = ({ isOpen, role, onCl
             id="role-name"
             value={name}
             onChange={event => setName(event.target.value)}
-            readOnly={role?.type === 'System'}
+            readOnly={role?.type === 'System' || isDefaultRole}
             placeholder="e.g. Property Coordinator"
             autoFocus
             className="w-full h-12 px-4 rounded-xl border border-[#D9DDE8] bg-white text-[#171A2B] placeholder:text-[#8A90A2] focus:border-[#FF7817] focus:ring-2 focus:ring-[#FF7817]/15 focus:outline-none read-only:bg-[#F8F9FC] read-only:text-[#5F667A] dark:border-[#252B5C] dark:bg-[#0B1030] dark:text-white dark:read-only:bg-[#151A46]"
           />
-          {role?.type === 'System' ? (
+          {role?.type === 'System' || isDefaultRole ? (
             <p className="text-xs text-[#5F667A] dark:text-[#8A90A2]">
-              The system role name stays fixed, while its description and page-access rules can be changed.
+              {isDefaultRole ? 'New sign-ups use this role. You can edit its description and page access.' : 'The system role name stays fixed, while its description and page-access rules can be changed.'}
             </p>
           ) : null}
         </div>

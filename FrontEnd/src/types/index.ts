@@ -2,7 +2,7 @@ export interface User {
   id: string;
   name: string;
   email: string;
-  role: 'Admin' | 'Agent' | 'Agency' | 'Client';
+  role: 'Admin' | 'Agent' | 'Partner' | 'Client' | 'Customer';
   status: 'Active' | 'Pending' | 'Inactive';
   profile_image: string;
   phone?: string;
