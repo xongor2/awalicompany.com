@@ -20,6 +20,7 @@ import {
   Phone,
   Mail,
   ShieldCheck,
+  ShoppingBag,
   Facebook,
   Instagram,
   Check,
@@ -148,6 +149,12 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const handleShopClick = (event: React.MouseEvent<HTMLAnchorElement>) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    handleNavClick('shop');
+  };
+
   const isAboutActive = ['our-story', 'blog', 'contact', 'about-us'].includes(currentPage);
 
   return (
@@ -262,7 +269,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
           MAIN NAVBAR (Sticky top-0: stays visible on scroll)
       ───────────────────────────────────────────────────────────── */}
       <header className="sticky top-0 z-50 w-full bg-white/95 dark:bg-[#0B1030]/95 backdrop-blur-md border-b border-[#E2E6EF] dark:border-[#202754] text-[#171A2B] dark:text-white transition-colors">
-        <div className="max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-12 h-20 flex items-center justify-between gap-4">
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-8 xl:px-12 h-20 flex items-center justify-between gap-3 xl:gap-4">
         {/* Left Zone: Brand Logo */}
         <button
           type="button"
@@ -273,7 +280,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
         </button>
 
         {/* Center Zone: Desktop Navigation Links */}
-        <nav className="hidden lg:flex items-center gap-6 xl:gap-7 text-sm font-semibold tracking-wide">
+        <nav className="hidden lg:flex items-center gap-3 xl:gap-5 2xl:gap-7 text-sm font-semibold tracking-wide">
           {/* 1 - Home */}
           <button
             type="button"
@@ -357,6 +364,20 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
             <ShieldCheck className="w-4 h-4 shrink-0" />
             <span>{t('nav.partners')}</span>
           </button>
+
+          <a
+            href="/shop"
+            onClick={handleShopClick}
+            aria-current={currentPage === 'shop' ? 'page' : undefined}
+            className={`inline-flex items-center gap-2 transition-colors py-1.5 border-b-2 ${
+              currentPage === 'shop'
+                ? 'border-[#FF7817] text-[#FF7817]'
+                : 'border-transparent text-[#4B5368] dark:text-[#D9DDE8] hover:text-[#111638] dark:hover:text-white'
+            }`}
+          >
+            <ShoppingBag className="w-4 h-4 shrink-0" />
+            <span>{t('nav.shop')}</span>
+          </a>
 
           {/* About us with required Sub-menu */}
           <div className="relative" ref={dropdownRef}>
@@ -554,6 +575,18 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
               <ShieldCheck className="w-4 h-4 shrink-0" />
               <span>{t('nav.partners')}</span>
             </button>
+
+            <a
+              href="/shop"
+              onClick={handleShopClick}
+              aria-current={currentPage === 'shop' ? 'page' : undefined}
+              className={`inline-flex items-center gap-2.5 text-left py-2 text-sm font-semibold transition-colors ${
+                currentPage === 'shop' ? 'text-[#FF7817]' : 'text-[#4B5368] dark:text-[#D9DDE8]'
+              }`}
+            >
+              <ShoppingBag className="w-4 h-4 shrink-0" />
+              <span>{t('nav.shop')}</span>
+            </a>
 
             {/* Mobile About us Accordion */}
             <div className="pt-2 border-t border-[#E2E6EF] dark:border-[#202754]">

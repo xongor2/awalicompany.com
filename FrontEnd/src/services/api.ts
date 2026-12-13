@@ -1,6 +1,6 @@
 import { User, Property, PropertyLocationCategory, PropertyLocationKind, Service, EducationOpportunity, HealthSpecialty, Quotation, QuickPopup, QuickPopupDisplayPage, QuickPopupStatus, BlogPost, DashboardStats, Agency, Customer, Commission, CommissionService, AgencyPayment, RoleDefinition } from '../types';
 import { SAMPLE_AGENCIES } from '../data/sampleAgencies';
-import type { ShoppingCatalog, ShoppingProduct, ShoppingProductCategory, ShoppingProductInput } from '../../../DataBase/models.ts';
+import type { PublicShopCatalog, ShoppingCatalog, ShoppingProduct, ShoppingProductCategory, ShoppingProductInput } from '../../../DataBase/models.ts';
 import type { ShoppingOrderDetails, ShoppingOrderInput, ShoppingOrdersData, ShoppingOrderStatus } from '../../../DataBase/models.ts';
 
 const API_BASE = '/api';
@@ -53,6 +53,11 @@ export const api = {
 
   async getShoppingCatalog(signal?: AbortSignal): Promise<ShoppingCatalog> {
     const res = await fetch(`${API_BASE}/shopping/products`, { headers: getAuthHeaders(), signal });
+    return handleResponse(res);
+  },
+
+  async getPublicShopCatalog(signal?: AbortSignal): Promise<PublicShopCatalog> {
+    const res = await fetch(`${API_BASE}/shop/products`, { signal });
     return handleResponse(res);
   },
 

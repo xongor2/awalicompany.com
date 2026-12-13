@@ -289,6 +289,11 @@ export interface ShoppingCatalog {
   categories: ShoppingProductCategory[];
 }
 
+export interface PublicShopCatalog {
+  products: (Omit<ShoppingProduct, 'stockQuantity'> & { inStock: boolean })[];
+  categories: ShoppingProductCategory[];
+}
+
 export type ShoppingOrderStatus = 'Pending' | 'Completed' | 'Cancelled';
 
 export interface ShoppingOrderInput {

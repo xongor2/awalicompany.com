@@ -1,11 +1,21 @@
 import { Router } from 'express';
 import { shoppingCatalog } from '../../DataBase/shoppingCatalog.ts';
-import type { ShoppingProductInput } from '../../DataBase/models.ts';
+import type { PublicShopCatalog, ShoppingProductInput } from '../../DataBase/models.ts';
 import { MAX_PRODUCT_GALLERY_IMAGES, MAX_PRODUCT_GALLERY_IMAGE_LENGTH, MAX_PRODUCT_THUMBNAIL_LENGTH } from '../../DataBase/shoppingProductMedia.ts';
 import { asyncHandler } from '../middleware/asyncHandler.ts';
 import { authMiddleware, AuthenticatedRequest } from '../middleware/authMiddleware.ts';
 
 export const shoppingProductRouter = Router();
+export const publicShopRouter = Router();
+
+publicShopRouter.get('/products', asyncHandler(async (_req, res) => {
+  const { products, categories } = await shoppingCatalog.list();
+  const catalog: PublicShopCatalog = {
+    products: products.map(({ stockQuantity, ...product }) => ({ ...product, inStock: stockQuantity > 0 })),
+    categories,
+  };
+  return res.json(catalog);
+}));
 
 shoppingProductRouter.use(authMiddleware);
 shoppingProductRouter.use((req: AuthenticatedRequest, res, next) => {
