@@ -628,18 +628,6 @@ export const AgenciesPage: React.FC<AgenciesPageProps> = ({ onNavigateHome, onNa
               )}
             </div>
 
-            {/* Footer Row */}
-            <div className="border-t border-dashed border-gray-200 dark:border-[#202754] pt-3 flex items-center justify-between text-xs">
-              <span className="font-bold tracking-wider text-[#6B7280] uppercase text-[11px]">
-                ON FILE SINCE
-              </span>
-              <span className="font-semibold text-[#FF7817]">
-                {new Date(selectedAgency.createdAt).toLocaleDateString('en-US', {
-                  month: 'long',
-                  year: 'numeric',
-                })}
-              </span>
-            </div>
           </div>
         </div>
       )}

@@ -7,6 +7,8 @@ import { useAuth } from '../../context/AuthContext';
 import { useLanguage, LanguageCode } from '../../context/LanguageContext';
 import { LanguageFlag, LANGUAGES } from '../public/PublicHeader';
 import { NavSection } from './Sidebar';
+import { shoppingSections } from '../../pages/shopping/shoppingSections';
+import type { ShoppingSection } from '../../pages/shopping/shoppingSections';
 
 interface NavbarProps {
   onMenuClick: () => void;
@@ -43,7 +45,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  const sectionTitles: Record<NavSection, string> = {
+  const sectionTitles: Record<Exclude<NavSection, ShoppingSection>, string> = {
     dashboard: 'Dashboard',
     health: 'Health',
     education: 'Education',
@@ -65,6 +67,8 @@ export const Navbar: React.FC<NavbarProps> = ({
     roles: 'Roles',
     profile: 'User Profile'
   };
+  const shoppingTitle = shoppingSections.find(page => page.id === currentSection)?.label;
+  const sectionTitle = shoppingTitle ?? sectionTitles[currentSection as keyof typeof sectionTitles];
 
   return (
     <header className="sticky top-0 z-20 h-[72px] bg-white dark:bg-[#0B1030] border-b border-[#D9DDE8] dark:border-[#252B5C] px-4 md:px-8 flex items-center justify-between transition-colors">
@@ -80,12 +84,13 @@ export const Navbar: React.FC<NavbarProps> = ({
 
         <div className="flex flex-col">
           <span className="font-heading text-base md:text-lg font-bold text-[#171A2B] dark:text-white">
-            {sectionTitles[currentSection]}
+            {sectionTitle}
           </span>
           <div className="flex items-center gap-1.5 text-xs text-[#8A90A2]">
             <span>Home</span>
             <span>&gt;</span>
-            <span className="capitalize">{sectionTitles[currentSection]}</span>
+            {shoppingTitle && currentSection !== 'shopping' && <><span>Shopping</span><span>&gt;</span></>}
+            <span className="capitalize">{sectionTitle}</span>
           </div>
         </div>
       </div>

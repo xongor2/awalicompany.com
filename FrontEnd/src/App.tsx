@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ThemeProvider } from './context/ThemeContext';
 import { LanguageProvider } from './context/LanguageContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -12,6 +12,8 @@ import { PropertiesListPage } from './pages/properties/PropertiesListPage';
 import { LocationCategoriesPage } from './pages/properties/LocationCategoriesPage';
 import { PropertyFormPage } from './pages/properties/PropertyFormModal';
 import { ServicesListPage } from './pages/services/ServicesListPage';
+import { ShoppingPage } from './pages/shopping/ShoppingPage';
+import { shoppingSections } from './pages/shopping/shoppingSections';
 import { QuotationsPage } from './pages/quotations/QuotationsPage';
 import { BlogsListPage } from './pages/blogs/BlogsListPage';
 import { UsersListPage } from './pages/users/UsersListPage';
@@ -31,11 +33,15 @@ import { BrandLogo } from './components/common/BrandLogo';
 import { LandingPageContainer } from './pages/public/LandingPageContainer';
 import { canAccessSection, firstAccessibleSection } from './utils/pageAccess';
 
+type ShoppingRoute = (typeof shoppingSections)[number];
+const getShoppingRoute = () => shoppingSections.find(page => page.path === window.location.pathname.replace(/\/$/, ''));
+
 const MainApplication: React.FC = () => {
   const { user, isLoading } = useAuth();
   const [viewMode, setViewMode] = useState<'public' | 'dashboard' | 'auth'>('public');
   const [authView, setAuthView] = useState<'login' | 'signup'>('login');
   const [activeSection, setActiveSection] = useState<NavSection>('dashboard');
+  const [shoppingRoute, setShoppingRoute] = useState(getShoppingRoute);
 
   // Deep linking and quick action navigation states
   const [isAddServiceModalOpen, setIsAddServiceModalOpen] = useState(false);
@@ -44,13 +50,52 @@ const MainApplication: React.FC = () => {
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
   const [globalSearchTerm, setGlobalSearchTerm] = useState('');
   const pageAccess = user?.pageAccess ?? [];
-  const currentSection = canAccessSection(pageAccess, activeSection)
-    ? activeSection
+  const requestedSection = shoppingRoute?.id ?? activeSection;
+  const currentSection = canAccessSection(pageAccess, requestedSection)
+    ? requestedSection
     : firstAccessibleSection(pageAccess);
+  const currentViewMode = shoppingRoute ? (user ? 'dashboard' : 'auth') : viewMode;
+  const currentShoppingPage = shoppingSections.find(page => page.id === currentSection);
+
+  useEffect(() => {
+    const syncShoppingRoute = () => setShoppingRoute(getShoppingRoute());
+    window.addEventListener('popstate', syncShoppingRoute);
+    return () => window.removeEventListener('popstate', syncShoppingRoute);
+  }, []);
+
+  useEffect(() => {
+    if (shoppingRoute && user && !canAccessSection(user.pageAccess, shoppingRoute.id)) {
+      const fallbackRoute = shoppingSections.find(page => page.id === firstAccessibleSection(user.pageAccess));
+      window.history.replaceState(null, '', fallbackRoute?.path ?? '/');
+      setShoppingRoute(fallbackRoute);
+      setViewMode('dashboard');
+    }
+  }, [shoppingRoute, user]);
+
+  useEffect(() => {
+    if (user && currentViewMode === 'dashboard' && !shoppingRoute && currentShoppingPage) {
+      window.history.replaceState(null, '', currentShoppingPage.path);
+      setShoppingRoute(currentShoppingPage);
+    }
+  }, [user, currentViewMode, shoppingRoute, currentShoppingPage]);
+
+  const changeShoppingRoute = (nextShoppingRoute?: ShoppingRoute) => {
+    if (nextShoppingRoute === shoppingRoute) return;
+    window.history.pushState(null, '', nextShoppingRoute?.path ?? '/');
+    setShoppingRoute(nextShoppingRoute);
+  };
+
+  const goToWebsite = () => {
+    changeShoppingRoute();
+    setViewMode('public');
+  };
 
   const navigateToSection = (section: NavSection): boolean => {
     if (!canAccessSection(pageAccess, section)) return false;
-    setActiveSection(section);
+    const nextShoppingRoute = shoppingSections.find(page => page.id === section);
+    changeShoppingRoute(nextShoppingRoute);
+    if (!nextShoppingRoute) setActiveSection(section);
+    if (shoppingRoute) setViewMode('dashboard');
     return true;
   };
 
@@ -68,7 +113,7 @@ const MainApplication: React.FC = () => {
   }
 
   // Primary Landing Page View
-  if (viewMode === 'public') {
+  if (currentViewMode === 'public') {
     return (
       <LandingPageContainer
         onOpenPortal={() => {
@@ -91,7 +136,7 @@ const MainApplication: React.FC = () => {
   }
 
   // Auth Mode: Login or Sign Up
-  if (viewMode === 'auth') {
+  if (currentViewMode === 'auth') {
     if (user) {
       setViewMode('dashboard');
     } else {
@@ -99,14 +144,14 @@ const MainApplication: React.FC = () => {
         return (
           <SignUpPage
             onSwitchToLogin={() => setAuthView('login')}
-            onBackToWebsite={() => setViewMode('public')}
+            onBackToWebsite={goToWebsite}
           />
         );
       }
       return (
         <LoginPage
           onSwitchToSignUp={() => setAuthView('signup')}
-          onBackToWebsite={() => setViewMode('public')}
+          onBackToWebsite={goToWebsite}
         />
       );
     }
@@ -167,7 +212,7 @@ const MainApplication: React.FC = () => {
       }}
       onOpenAddProperty={handleOpenAddProperty}
       onSearch={handleGlobalSearch}
-      onGoToWebsite={() => setViewMode('public')}
+      onGoToWebsite={goToWebsite}
     >
       {currentSection === 'dashboard' && (
         <DashboardPage
@@ -227,6 +272,8 @@ const MainApplication: React.FC = () => {
           onCloseAddModal={() => setIsAddServiceModalOpen(false)}
         />
       )}
+
+      {currentShoppingPage && <ShoppingPage section={currentShoppingPage.id} />}
 
       {currentSection === 'quotations' && <QuotationsPage />}
 
