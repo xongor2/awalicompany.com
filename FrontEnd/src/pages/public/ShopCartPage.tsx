@@ -8,14 +8,16 @@ import { useShopCatalog } from './useShopCatalog';
 interface ShopCartPageProps {
   shopCart: ShopCart;
   onBackToShop: () => void;
+  onCheckout: () => void;
 }
 
-export function ShopCartPage({ shopCart, onBackToShop }: ShopCartPageProps) {
+export function ShopCartPage({ shopCart, onBackToShop, onCheckout }: ShopCartPageProps) {
   const { language } = useLanguage();
   const { cart, changeQuantity, count } = shopCart;
   const { state, retry } = useShopCatalog(cart.size > 0);
   const formatPrice = new Intl.NumberFormat(language, { style: 'currency', currency: 'USD', currencyDisplay: 'narrowSymbol' });
   const products = new Map(state.status === 'ready' ? state.catalog.products.map(product => [product.id, product]) : []);
+  const canCheckout = cart.size <= 50 && [...cart].every(([id, quantity]) => quantity <= (products.get(id)?.availableQuantity ?? 0));
   const subtotal = [...cart].reduce((total, [id, quantity]) => {
     const product = products.get(id);
     return product ? total + Math.min(quantity, product.availableQuantity) * Math.round(product.price * 100) : total;
@@ -103,6 +105,12 @@ export function ShopCartPage({ shopCart, onBackToShop }: ShopCartPageProps) {
               <dt className="border-t border-[#E2E6EF] pt-3 font-semibold dark:border-[#343B6A]">Subtotal</dt>
               <dd className="border-t border-[#E2E6EF] pt-3 text-end text-xl font-bold tabular-nums dark:border-[#343B6A]">{formatPrice.format(subtotal)}</dd>
             </dl>
+            <Button type="button" variant="accent" size="lg" className="mt-5 w-full" disabled={!canCheckout} onClick={onCheckout}>
+              Proceed to Checkout
+            </Button>
+            {!canCheckout && <p className="mt-2 text-sm text-[#5F667A] dark:text-[#AEB4C7]">
+              {cart.size > 50 ? 'Checkout supports up to 50 different products.' : 'Update unavailable quantities before checkout.'}
+            </p>}
           </aside>
         </div>
       )}

@@ -15,6 +15,7 @@ import { OurStoryPage } from './OurStoryPage';
 import { AgenciesPage } from './AgenciesPage';
 import { ShopPage } from './ShopPage';
 import { ShopCartPage } from './ShopCartPage';
+import { ShopCheckoutPage } from './ShopCheckoutPage';
 import { useShopCart } from './useShopCart';
 import { PlaceholderPage } from '../../components/public/PlaceholderPage';
 import { PublicFooter } from '../../components/public/PublicFooter';
@@ -23,6 +24,7 @@ import { Property, QuickPopupDisplayPage } from '../../types';
 
 export interface LandingPageContainerProps {
   onOpenPortal: () => void;
+  onCheckoutLogin: () => void;
   onNavigateCMSBlog?: () => void;
 }
 
@@ -35,12 +37,13 @@ export type PublicPageKey =
   | 'partners'
   | 'shop'
   | 'cart'
+  | 'checkout'
   | 'service'
   | 'our-story'
   | 'blog'
   | 'contact';
 
-const publicPaths: Partial<Record<PublicPageKey, string>> = { partners: '/partners', shop: '/shop', cart: '/cart' };
+const publicPaths: Partial<Record<PublicPageKey, string>> = { partners: '/partners', shop: '/shop', cart: '/cart', checkout: '/checkout' };
 const getPublicPath = (page: PublicPageKey): string | undefined =>
   publicPaths[page];
 
@@ -49,6 +52,7 @@ const getPublicPage = (): PublicPageKey => {
   if (path === '/partners' || path === '/agencies') return 'partners';
   if (path === '/shop') return 'shop';
   if (path === '/cart') return 'cart';
+  if (path === '/checkout') return 'checkout';
   return window.history.state?.publicPage ?? 'home';
 };
 
@@ -68,6 +72,7 @@ const popupPageCategory = (page: PublicPageKey): QuickPopupDisplayPage | null =>
 
 export const LandingPageContainer: React.FC<LandingPageContainerProps> = ({
   onOpenPortal,
+  onCheckoutLogin,
   onNavigateCMSBlog,
 }) => {
   const [currentPage, setCurrentPage] = useState(getPublicPage);
@@ -173,7 +178,9 @@ export const LandingPageContainer: React.FC<LandingPageContainerProps> = ({
         ) : currentPage === 'shop' ? (
           <ShopPage shopCart={shopCart} onOpenCart={() => handleNavigate('cart')} />
         ) : currentPage === 'cart' ? (
-          <ShopCartPage shopCart={shopCart} onBackToShop={() => handleNavigate('shop')} />
+          <ShopCartPage shopCart={shopCart} onBackToShop={() => handleNavigate('shop')} onCheckout={() => handleNavigate('checkout')} />
+        ) : currentPage === 'checkout' ? (
+          <ShopCheckoutPage shopCart={shopCart} onBackToCart={() => handleNavigate('cart')} onSignIn={onCheckoutLogin} />
         ) : currentPage === 'contact' ? (
           <ContactPage
             onNavigateHome={() => handleNavigate('home')}

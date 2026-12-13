@@ -526,6 +526,7 @@ CREATE TABLE IF NOT EXISTS shopping_orders (
   created_by_user_id VARCHAR(64) NULL,
   customer_name VARCHAR(191) NOT NULL,
   customer_email VARCHAR(191) NULL,
+  checkout_details JSON NULL,
   status ENUM('Pending', 'Completed', 'Cancelled') NOT NULL DEFAULT 'Pending',
   total DECIMAL(12, 2) UNSIGNED NOT NULL DEFAULT 0,
   created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
@@ -540,6 +541,14 @@ SET @shopping_order_email_sql = IF(EXISTS(
 PREPARE shopping_order_email_statement FROM @shopping_order_email_sql;
 EXECUTE shopping_order_email_statement;
 DEALLOCATE PREPARE shopping_order_email_statement;
+
+SET @shopping_checkout_sql = IF(EXISTS(
+  SELECT 1 FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'shopping_orders' AND COLUMN_NAME = 'checkout_details'
+), 'SELECT 1', 'ALTER TABLE shopping_orders ADD COLUMN checkout_details JSON NULL');
+PREPARE shopping_checkout_statement FROM @shopping_checkout_sql;
+EXECUTE shopping_checkout_statement;
+DEALLOCATE PREPARE shopping_checkout_statement;
 
 CREATE TABLE IF NOT EXISTS shopping_order_emails (
   order_id VARCHAR(64) NOT NULL,

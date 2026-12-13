@@ -303,6 +303,20 @@ export interface ShoppingOrderInput {
   items: { productId: string; quantity: number }[];
 }
 
+export const mobileMoneyProviders = ['EVC Plus', 'ZAAD', 'Sahal'] as const;
+
+export interface ShopCheckoutDetails {
+  country: string;
+  city: string;
+  provider: (typeof mobileMoneyProviders)[number];
+  phone: string;
+}
+
+export interface ShopCheckoutInput extends Omit<ShoppingOrderInput, 'customerEmail'> {
+  billing: ShopCheckoutDetails;
+  expectedTotalCents: number;
+}
+
 export interface ShoppingOrder {
   id: string;
   customerName: string;
@@ -313,6 +327,7 @@ export interface ShoppingOrder {
 
 export interface ShoppingOrderDetails extends ShoppingOrder {
   customerEmail: string | null;
+  checkout?: ShopCheckoutDetails;
   items: { productId: string; productName: string; quantity: number; unitPrice: number }[];
 }
 

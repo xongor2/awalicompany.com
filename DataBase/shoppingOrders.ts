@@ -1,12 +1,13 @@
 import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
 import { getMySQLPool, query } from './mysql.ts';
-import type { ShoppingOrder, ShoppingOrderDetails, ShoppingOrderInput, ShoppingOrdersData, ShoppingOrderStatus } from './models.ts';
+import type { ShopCheckoutDetails, ShoppingOrder, ShoppingOrderDetails, ShoppingOrderInput, ShoppingOrdersData, ShoppingOrderStatus } from './models.ts';
 
 interface OrderRow extends RowDataPacket {
   id: string;
   created_by_user_id: string | null;
   customer_name: string;
   customer_email: string | null;
+  checkout_details: ShopCheckoutDetails | string | null;
   status: ShoppingOrderStatus;
   total: string;
   created_at: Date;
@@ -61,6 +62,7 @@ async function getDetails(id: string): Promise<ShoppingOrderDetails | null> {
   return {
     ...toOrder(row),
     customerEmail: row.customer_email,
+    checkout: typeof row.checkout_details === 'string' ? JSON.parse(row.checkout_details) : row.checkout_details ?? undefined,
     items: items.map(item => ({
       productId: item.product_id, productName: item.product_name, unitPrice: Number(item.unit_price), quantity: item.quantity,
     })),
@@ -79,11 +81,15 @@ export const shoppingOrders = {
     };
   },
 
-  async create(input: ShoppingOrderInput, userId: string): Promise<ShoppingOrderDetails> {
+  async create(
+    input: ShoppingOrderInput,
+    userId: string,
+    checkout?: { billing: ShopCheckoutDetails; expectedTotalCents: number },
+  ): Promise<ShoppingOrderDetails> {
     try {
       await transaction(async connection => {
-        await connection.execute('INSERT INTO shopping_orders (id, customer_name, customer_email, created_by_user_id) VALUES (?, ?, ?, ?)',
-          [input.id, input.customerName, input.customerEmail, userId]);
+        await connection.execute('INSERT INTO shopping_orders (id, customer_name, customer_email, created_by_user_id, checkout_details) VALUES (?, ?, ?, ?, ?)',
+          [input.id, input.customerName, input.customerEmail, userId, checkout ? JSON.stringify(checkout.billing) : null]);
 
         let totalCents = 0n;
         const sortedItems = [...input.items].sort((a, b) => a.productId.localeCompare(b.productId));
@@ -102,6 +108,9 @@ export const shoppingOrders = {
           await connection.execute(`INSERT INTO shopping_order_items (order_id, product_id, product_name, quantity, unit_price)
             VALUES (?, ?, ?, ?, ?)`, [input.id, product.id, product.name, item.quantity, product.price]);
         }
+        if (checkout && totalCents !== BigInt(checkout.expectedTotalCents)) {
+          throw new ShoppingOrderError('Product prices changed. Return to your cart and review the new total.');
+        }
         await connection.execute('UPDATE shopping_orders SET total = ? WHERE id = ?',
           [(Number(totalCents) / 100).toFixed(2), input.id]);
         await connection.execute("INSERT INTO shopping_order_emails (order_id, order_status) VALUES (?, 'Pending')", [input.id]);
@@ -112,7 +121,11 @@ export const shoppingOrders = {
       const saved = existing && await getDetails(input.id);
       const submitted = new Map(input.items.map(item => [item.productId, item.quantity]));
       if (!saved || saved.customerName !== input.customerName || saved.customerEmail !== input.customerEmail || saved.items.length !== submitted.size ||
-        saved.items.some(item => submitted.get(item.productId) !== item.quantity)) {
+        saved.items.some(item => submitted.get(item.productId) !== item.quantity) ||
+        Boolean(saved.checkout) !== Boolean(checkout) ||
+        (checkout && (!saved.checkout || saved.checkout.country !== checkout.billing.country ||
+          saved.checkout.city !== checkout.billing.city || saved.checkout.provider !== checkout.billing.provider ||
+          saved.checkout.phone !== checkout.billing.phone || Math.round(saved.total * 100) !== checkout.expectedTotalCents))) {
         throw new ShoppingOrderError('This order reference has already been used. Close the form and start a new order.');
       }
       return saved;

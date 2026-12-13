@@ -212,6 +212,12 @@ export function OrdersPage() {
         {details && <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2 text-sm"><strong>{details.customerName}</strong><span>{details.status}</span></div>
           {details.customerEmail && <p className="break-all text-sm">{details.customerEmail}</p>}
+          {details.checkout && (
+            <dl className="grid gap-3 rounded-lg border border-[#D9DDE8] p-3 text-sm sm:grid-cols-2 dark:border-[#252B5C]">
+              <div><dt className="font-semibold">Billing location</dt><dd className="break-words">{details.checkout.city}, {details.checkout.country}</dd></div>
+              <div><dt className="font-semibold">Mobile money</dt><dd>{details.checkout.provider} · {details.checkout.phone}</dd></div>
+            </dl>
+          )}
           <ul className="divide-y divide-[#D9DDE8] rounded-lg border border-[#D9DDE8] text-sm dark:divide-[#252B5C] dark:border-[#252B5C]">
             {details.items.map(item => <li key={item.productId} className="flex justify-between gap-3 px-4 py-3">
               <span>{item.productName} · {item.quantity} × {money.format(item.unitPrice)}</span>
