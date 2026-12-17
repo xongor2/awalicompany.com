@@ -108,6 +108,13 @@ export const api = {
     return handleResponse(res);
   },
 
+  async deleteShoppingProduct(id: string): Promise<void> {
+    const res = await fetch(`${API_BASE}/shopping/products/${encodeURIComponent(id)}`, {
+      method: 'DELETE', headers: getAuthHeaders(),
+    });
+    return handleResponse(res);
+  },
+
   // Authentication
   async login(email: string, password: string): Promise<{ token: string; user: User }> {
     const res = await fetch(`${API_BASE}/auth/login`, {

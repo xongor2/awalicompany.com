@@ -26,20 +26,20 @@ const toProduct = (row: ProductRow): ShoppingProduct => ({
 });
 
 async function getProduct(id: string): Promise<ShoppingProduct | null> {
-  const [row] = await query<ProductRow[]>(`SELECT ${productColumns} FROM shopping_products WHERE id = ?`, [id]);
+  const [row] = await query<ProductRow[]>(`SELECT ${productColumns} FROM shopping_products WHERE id = ? AND deleted_at IS NULL`, [id]);
   return row ? toProduct(row) : null;
 }
 
 export const shoppingCatalog = {
   async list(): Promise<ShoppingCatalog> {
     const rows = await query<ProductRow[]>(`SELECT ${productColumns}
-      FROM shopping_products ORDER BY created_at DESC, id DESC`);
+      FROM shopping_products WHERE deleted_at IS NULL ORDER BY created_at DESC, id DESC`);
     const categories = await query<ShoppingProductCategory[]>('SELECT id, name FROM shopping_product_categories ORDER BY name');
     return { products: rows.map(toProduct), categories };
   },
 
   async getGallery(id: string): Promise<string[] | null> {
-    const [row] = await query<{ gallery: string | string[] | null }[]>('SELECT gallery FROM shopping_products WHERE id = ?', [id]);
+    const [row] = await query<{ gallery: string | string[] | null }[]>('SELECT gallery FROM shopping_products WHERE id = ? AND deleted_at IS NULL', [id]);
     if (!row) return null;
     // MySQL returns JSON as an array, while MariaDB can return JSON as text.
     return typeof row.gallery === 'string' ? JSON.parse(row.gallery) : (row.gallery ?? []);
@@ -62,9 +62,13 @@ export const shoppingCatalog = {
   async updateProduct(id: string, product: ShoppingProductInput): Promise<ShoppingProduct | null> {
     const result = await query<ResultSetHeader>(`UPDATE shopping_products SET
       category_id = ?, name = ?, description = ?, price = ?, stock_quantity = ?,
-      thumbnail = COALESCE(?, thumbnail), gallery = COALESCE(?, gallery) WHERE id = ?`,
+      thumbnail = COALESCE(?, thumbnail), gallery = COALESCE(?, gallery) WHERE id = ? AND deleted_at IS NULL`,
     [product.categoryId, product.name, product.description, product.price, product.stockQuantity,
       product.thumbnail ?? null, product.gallery === undefined ? null : JSON.stringify(product.gallery), id]);
     return result.affectedRows > 0 ? getProduct(id) : null;
+  },
+
+  async deleteProduct(id: string): Promise<void> {
+    await query('UPDATE shopping_products SET deleted_at = CURRENT_TIMESTAMP(3) WHERE id = ? AND deleted_at IS NULL', [id]);
   },
 };

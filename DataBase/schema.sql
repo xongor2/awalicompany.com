@@ -498,6 +498,7 @@ CREATE TABLE IF NOT EXISTS shopping_products (
   stock_quantity INT UNSIGNED NOT NULL DEFAULT 0,
   thumbnail MEDIUMTEXT NULL,
   gallery JSON NULL,
+  deleted_at DATETIME(3) NULL,
   created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   CONSTRAINT fk_shopping_product_category FOREIGN KEY (category_id)
     REFERENCES shopping_product_categories (id),
@@ -520,6 +521,14 @@ SET @shopping_gallery_sql = IF(EXISTS(
 PREPARE shopping_gallery_statement FROM @shopping_gallery_sql;
 EXECUTE shopping_gallery_statement;
 DEALLOCATE PREPARE shopping_gallery_statement;
+
+SET @shopping_deleted_at_sql = IF(EXISTS(
+  SELECT 1 FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'shopping_products' AND COLUMN_NAME = 'deleted_at'
+), 'SELECT 1', 'ALTER TABLE shopping_products ADD COLUMN deleted_at DATETIME(3) NULL');
+PREPARE shopping_deleted_at_statement FROM @shopping_deleted_at_sql;
+EXECUTE shopping_deleted_at_statement;
+DEALLOCATE PREPARE shopping_deleted_at_statement;
 
 CREATE TABLE IF NOT EXISTS shopping_orders (
   id VARCHAR(64) PRIMARY KEY,

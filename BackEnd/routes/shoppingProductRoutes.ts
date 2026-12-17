@@ -117,3 +117,8 @@ const saveProduct = (editing: boolean) => asyncHandler(async (req, res) => {
 
 shoppingProductRouter.post('/', saveProduct(false));
 shoppingProductRouter.put('/:id', saveProduct(true));
+
+shoppingProductRouter.delete('/:id', asyncHandler(async (req, res) => {
+  await shoppingCatalog.deleteProduct(req.params.id);
+  return res.sendStatus(204);
+}));
