@@ -72,7 +72,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   const sectionTitle = shoppingTitle ?? sectionTitles[currentSection as keyof typeof sectionTitles];
 
   return (
-    <header className="sticky top-0 z-20 h-[72px] bg-white dark:bg-[#0B1030] border-b border-[#D9DDE8] dark:border-[#252B5C] px-4 md:px-8 flex items-center justify-between transition-colors">
+    <header className="dashboard-header sticky top-0 z-20 bg-white dark:bg-[#0B1030] px-4 md:px-8 flex items-center justify-between transition-colors">
       {/* Left: Mobile trigger & Breadcrumb */}
       <div className="flex items-center gap-3 md:gap-4">
         <button
@@ -97,14 +97,14 @@ export const Navbar: React.FC<NavbarProps> = ({
       </div>
 
       {/* Center: Global Search Bar */}
-      <div className="hidden lg:flex items-center justify-center flex-1 max-w-md mx-6">
+      {user?.role !== 'Customer' && <div className="hidden lg:flex items-center justify-center flex-1 max-w-md mx-6">
         <SearchInput
           value={globalSearch}
           onChange={onGlobalSearchChange}
           placeholder="Search properties, users, services..."
           width="w-full"
         />
-      </div>
+      </div>}
 
       {/* Right: Theme Toggle, Notifications, Profile Dropdown */}
       <div className="flex items-center gap-2 sm:gap-3">

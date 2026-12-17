@@ -8,7 +8,7 @@ export interface BrandLogoProps {
 
 const logoClassNames = {
   full: 'w-[170px] sm:w-[185px] h-auto',
-  sidebar: 'w-[205px] max-w-full h-auto',
+  sidebar: 'w-[148px] max-w-full max-h-11 object-contain object-left',
   'icon-only': 'w-11 h-11 object-cover object-left',
 };
 

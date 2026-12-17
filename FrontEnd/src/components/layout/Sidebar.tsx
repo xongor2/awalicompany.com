@@ -24,7 +24,6 @@ import {
   X
 } from 'lucide-react';
 import { BrandLogo } from '../common/BrandLogo';
-import { Avatar } from '../ui/Avatar';
 import { useAuth } from '../../context/AuthContext';
 import { canAccessSection } from '../../utils/pageAccess';
 import { shoppingChildren, shoppingHome, shoppingSections } from '../../pages/shopping/shoppingSections';
@@ -116,9 +115,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
   };
 
   const content = (
-    <div className="flex flex-col h-full bg-white dark:bg-[#0B1030] text-white border-r border-[#252B5C] select-none">
+    <div className="flex flex-col h-full bg-white dark:bg-[#0B1030] text-white border-r border-[#D9DDE8] dark:border-[#252B5C] select-none">
       {/* Brand Header */}
-      <div className="p-6 border-b border-[#252B5C]/60 flex items-center justify-between">
+      <div className="dashboard-header flex items-center justify-between gap-3 px-5">
         <BrandLogo variant="sidebar" />
         <button
           onClick={onMobileClose}
@@ -308,19 +307,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
         })}
       </nav>
 
-      {/* Footer Branding & Current User */}
-      <div className="p-4 border-t border-[#252B5C]/60 space-y-4">
+      {/* Account and logout */}
+      <div className="p-4 border-t border-[#D9DDE8] dark:border-[#252B5C] space-y-4">
         {/* User Card */}
-        <div className="flex items-center gap-3 p-2 rounded-lg bg-white border border-[#D9DDE8] dark:bg-[#252B5C]/40 dark:border-[#252B5C]/50">
-          <Avatar src={user?.profile_image} name={user?.name || 'Ahmed Ali'} size="md" />
-          <div className="flex-1 min-w-0">
-            <p className="text-xs font-semibold text-[#171A2B] dark:text-white truncate">
-              {user?.name || 'Ahmed Ali'}
-            </p>
-            <p className="text-[10px] text-[#5F667A] dark:text-[#8A90A2] truncate">
-              {user?.role || 'Administrator'}
-            </p>
-          </div>
+        <div className="px-3 py-2 rounded-lg bg-white border border-[#D9DDE8] dark:bg-[#252B5C]/40 dark:border-[#252B5C]/50">
+          <p className="text-xs font-semibold text-[#171A2B] dark:text-white truncate">
+            {user?.name || 'Ahmed Ali'}
+          </p>
+          <p className="text-[10px] text-[#5F667A] dark:text-[#8A90A2] truncate">
+            {user?.role || 'Administrator'}
+          </p>
         </div>
 
         {/* Logout */}

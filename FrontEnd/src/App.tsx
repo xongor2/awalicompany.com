@@ -8,6 +8,7 @@ import { SignUpPage } from './pages/auth/SignUpPage';
 import { DashboardLayout } from './components/layout/DashboardLayout';
 import { NavSection } from './components/layout/Sidebar';
 import { DashboardPage } from './pages/dashboard/DashboardPage';
+import { CustomerDashboardPage } from './pages/dashboard/CustomerDashboardPage';
 import { PropertiesListPage } from './pages/properties/PropertiesListPage';
 import { LocationCategoriesPage } from './pages/properties/LocationCategoriesPage';
 import { PropertyFormPage } from './pages/properties/PropertyFormModal';
@@ -259,7 +260,9 @@ const MainApplication: React.FC = () => {
       onGoToWebsite={goToWebsite}
     >
       {currentSection === 'dashboard' && (
-        <DashboardPage
+        user?.role === 'Customer' ? (
+          <CustomerDashboardPage key={user.id} user={user} onNavigate={navigateToSection} />
+        ) : <DashboardPage
           onNavigate={(sec) => {
             if (!navigateToSection(sec)) return;
             setSelectedProperty(null);

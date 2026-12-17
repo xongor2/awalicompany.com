@@ -18,6 +18,12 @@
   }
 }
 
+@layer components {
+  .dashboard-header {
+    @apply h-[72px] shrink-0 border-b border-[#D9DDE8] dark:border-[#252B5C];
+  }
+}
+
 /* Custom scrollbar for data tables and sidebar */
 ::-webkit-scrollbar {
   width: 6px;

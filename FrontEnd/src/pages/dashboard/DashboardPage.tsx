@@ -61,6 +61,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
   const { showToast } = useToast();
   const { user } = useAuth();
   const isAgency = user?.role === 'Partner';
+  const isAdmin = user?.role === 'Admin';
   const pageAccess = user?.pageAccess ?? [];
   const canAccessProperties = canAccessSection(pageAccess, 'properties');
   const canAccessServices = canAccessSection(pageAccess, 'services');
@@ -81,7 +82,9 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
   const fetchDashboardData = useCallback(async () => {
     try {
       setIsLoading(true);
-      const peopleRequest: Promise<User[] | Customer[]> = isAgency ? api.getCustomers() : api.getRecentUsers();
+      const peopleRequest: Promise<User[] | Customer[]> = isAgency
+        ? api.getCustomers()
+        : isAdmin ? api.getRecentUsers() : Promise.resolve([]);
       const [statsRes, propsRes, peopleRes, chartRes] = await Promise.all([
         api.getDashboardStats(),
         api.getRecentProperties(),
@@ -105,7 +108,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
     } finally {
       setIsLoading(false);
     }
-  }, [isAgency, showToast]);
+  }, [isAdmin, isAgency, showToast]);
 
   useEffect(() => {
     void fetchDashboardData();
@@ -423,7 +426,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         {/* RIGHT COLUMN: 5 cols */}
         <div className="lg:col-span-5 space-y-6">
           {/* Recent Users / Partner Customers */}
-          <Card
+          {(isAdmin || isAgency) && <Card
             title={isAgency ? 'Recent Customers' : 'Recent Users'}
             action={(isAgency ? canAccessCustomers : canAccessUsers) ? (
               <button
@@ -526,7 +529,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                 ))
               )}
             </div>
-          </Card>
+          </Card>}
 
           {/* Quick Actions Card */}
           <Card title="Quick Actions">

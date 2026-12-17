@@ -46,6 +46,6 @@ INSERT IGNORE INTO roles (id, name, description, type, page_access) VALUES
   ('role-client', 'Client', 'Limited portal access for authorized clients.', 'System',
    '["dashboard","properties","services","profile"]'),
   ('role-customer', 'Customer', 'Default role for customers who sign up to shop.', 'Custom',
-   '["shopping","shopping-my-orders","profile"]');
+   '["dashboard","shopping","shopping-my-orders","profile"]');
 
 COMMIT;
