@@ -35,7 +35,8 @@ shoppingOrderActivityRouter.get('/billing', authMiddleware, asyncHandler(async (
     return res.status(403).json({ error: 'Your role does not have access to Billing.' });
   }
   res.set('Cache-Control', 'no-store');
-  return res.json(await shoppingOrders.listBillingTransactions());
+  const customerId = req.user.role === 'Customer' ? req.user.id : undefined;
+  return res.json(await shoppingOrders.listBillingTransactions(customerId));
 }));
 
 shoppingOrderActivityRouter.put('/billing/:id/status', authMiddleware, asyncHandler(async (req: AuthenticatedRequest, res) => {
