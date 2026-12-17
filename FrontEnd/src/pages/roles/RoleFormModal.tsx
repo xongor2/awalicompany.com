@@ -1,31 +1,10 @@
 import React, { FormEvent, useEffect, useState } from 'react';
-import { Check, LayoutDashboard, Building2, ShieldCheck, Newspaper, Users, KeyRound, User, HeartPulse, Handshake, GraduationCap, Settings, Megaphone, ContactRound, ReceiptText, ScrollText, BadgePercent, CreditCard } from 'lucide-react';
+import { Check } from 'lucide-react';
 import { Modal } from '../../components/ui/Modal';
 import { Button } from '../../components/ui/Button';
 import { RoleDefinition } from '../../types';
-import { shoppingChildren, shoppingHome } from '../shopping/shoppingSections';
-
-export const ROLE_PAGES = [
-  { id: 'dashboard', label: 'Dashboard', description: 'Overview and reporting', icon: LayoutDashboard },
-  { id: 'health', label: 'Health', description: 'Health services and records', icon: HeartPulse },
-  { id: 'education', label: 'Education', description: 'Education programs and student records', icon: GraduationCap },
-  { id: 'properties', label: 'Properties', description: 'Property listings and details', icon: Building2 },
-  { id: 'services', label: 'Consulting', description: 'Consulting service management', icon: Handshake },
-  { ...shoppingHome, description: 'Shopping section access' },
-  ...shoppingChildren,
-  { id: 'quotations', label: 'Quotations', description: 'Customer quotation management', icon: ScrollText },
-  { id: 'partners', label: 'Partners', description: 'Partner directory', icon: ShieldCheck },
-  { id: 'payments', label: 'Payments', description: 'Partner payment records', icon: CreditCard },
-  { id: 'customers', label: 'Customers', description: 'Partner customer records', icon: ContactRound },
-  { id: 'commissions', label: 'Commissions', description: 'Partner service commission rules', icon: BadgePercent },
-  { id: 'invoices', label: 'Invoices', description: 'Partner billing and invoices', icon: ReceiptText },
-  { id: 'settings', label: 'Settings', description: 'System preferences and configuration', icon: Settings },
-  { id: 'blogs', label: 'Blogs', description: 'Articles and categories', icon: Newspaper },
-  { id: 'quick-popup', label: 'Quick Pop Up', description: 'Website popup campaigns and display rules', icon: Megaphone },
-  { id: 'users', label: 'Users', description: 'User account management', icon: Users },
-  { id: 'roles', label: 'Roles', description: 'Roles and page permissions', icon: KeyRound },
-  { id: 'profile', label: 'Profile', description: 'Personal account settings', icon: User },
-] as const;
+import { canAccessSection } from '../../utils/pageAccess';
+import { ROLE_PAGE_GROUPS } from './rolePages';
 
 interface RoleFormModalProps {
   isOpen: boolean;
@@ -140,38 +119,52 @@ export const RoleFormModal: React.FC<RoleFormModalProps> = ({ isOpen, role, onCl
           <p className="text-sm text-[#5F667A] dark:text-[#8A90A2]">
             Check every page this role is allowed to open.
           </p>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-            {ROLE_PAGES.map(page => {
-              const Icon = page.icon;
-              const isSelected = pageAccess.includes(page.id);
-              return (
-                <button
-                  type="button"
-                  role="checkbox"
-                  aria-checked={isSelected}
-                  aria-label={`${page.label}: ${page.description}`}
-                  key={page.id}
-                  onClick={() => togglePage(page.id)}
-                  className={`flex w-full items-center gap-3 rounded-xl border p-3.5 text-left transition-all focus:outline-none focus:ring-2 focus:ring-[#FF7817]/30 ${
-                    isSelected
-                      ? 'border-[#FF7817] bg-[#FFF6EF] dark:bg-[#FF7817]/10'
-                      : 'border-[#D9DDE8] hover:border-[#FF7817]/50 dark:border-[#252B5C] dark:hover:border-[#FF7817]/60'
-                  }`}
-                >
-                  <span className={`grid h-9 w-9 place-items-center rounded-lg ${isSelected ? 'bg-[#FF7817] text-white' : 'bg-[#EEF0F5] text-[#151A46] dark:bg-[#252B5C] dark:text-[#D9DDE8]'}`}>
-                    <Icon className="h-4 w-4" />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-bold text-[#171A2B] dark:text-white">{page.label}</span>
-                    <span className="block text-[11px] text-[#8A90A2]">{page.description}</span>
-                  </span>
-                  <span className={`grid h-5 w-5 place-items-center rounded-md border ${isSelected ? 'border-[#FF7817] bg-[#FF7817] text-white' : 'border-[#C5CBE0] dark:border-[#5F667A]'}`}>
-                    {isSelected ? <Check className="h-3.5 w-3.5" /> : null}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+          {ROLE_PAGE_GROUPS.map(group => {
+            const allowedCount = group.pages.filter(page => canAccessSection(pageAccess, page.id, role?.name)).length;
+
+            return (
+              <fieldset key={group.name} className="min-w-0 rounded-xl border border-[#D9DDE8] px-3 pb-3 dark:border-[#252B5C]">
+                <legend className="px-2 text-sm font-bold text-[#151A46] dark:text-white">{group.name}</legend>
+                <p className="mb-2 text-right text-xs font-medium tabular-nums text-[#5F667A] dark:text-[#AEB4C7]">
+                  {allowedCount} of {group.pages.length} pages allowed
+                </p>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {group.pages.map(page => {
+                    const Icon = page.icon;
+                    const isSelected = canAccessSection(pageAccess, page.id, role?.name);
+
+                    return (
+                      <button
+                        key={page.id}
+                        type="button"
+                        role="checkbox"
+                        aria-checked={isSelected}
+                        aria-label={`${page.label}: ${page.description}${page.accessNote ? ` (${page.accessNote})` : ''}`}
+                        disabled={!!page.accessNote}
+                        onClick={() => togglePage(page.id)}
+                        className={`flex w-full items-center gap-3 rounded-lg border p-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF7817] ${
+                          isSelected
+                            ? 'border-[#FF7817] bg-[#FFF6EF] dark:bg-[#FF7817]/10'
+                            : 'border-[#D9DDE8] enabled:hover:border-[#FF7817]/50 dark:border-[#252B5C]'
+                        }`}
+                      >
+                        <span className={`grid size-9 shrink-0 place-items-center rounded-lg ${isSelected ? 'bg-[#FF7817] text-white' : 'bg-[#EEF0F5] text-[#151A46] dark:bg-[#252B5C] dark:text-[#D9DDE8]'}`}>
+                          <Icon className="size-4" aria-hidden="true" />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-sm font-bold text-[#171A2B] dark:text-white">{page.label}</span>
+                          <span className="block text-xs text-[#5F667A] dark:text-[#AEB4C7]">{page.accessNote ?? page.description}</span>
+                        </span>
+                        <span className={`grid size-5 shrink-0 place-items-center rounded-md border ${isSelected ? 'border-[#FF7817] bg-[#FF7817] text-white' : 'border-[#C5CBE0] dark:border-[#5F667A]'}`}>
+                          {isSelected && <Check className="size-3.5" aria-hidden="true" />}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </fieldset>
+            );
+          })}
         </fieldset>
 
         {error ? (
