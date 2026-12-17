@@ -84,7 +84,7 @@ export const shoppingOrders = {
 
   async list(): Promise<ShoppingOrdersData> {
     const orders = await query<OrderRow[]>('SELECT * FROM shopping_orders ORDER BY created_at DESC, id DESC');
-    const products = await query<ProductRow[]>('SELECT id, name, price, stock_quantity FROM shopping_products WHERE stock_quantity > 0 ORDER BY name, id');
+    const products = await query<ProductRow[]>('SELECT id, name, price, stock_quantity FROM shopping_products WHERE deleted_at IS NULL AND stock_quantity > 0 ORDER BY name, id');
     return {
       orders: orders.map(toOrder),
       products: products.map(product => ({ id: product.id, name: product.name, price: Number(product.price), stockQuantity: product.stock_quantity })),
@@ -105,7 +105,7 @@ export const shoppingOrders = {
         const sortedItems = [...input.items].sort((a, b) => a.productId.localeCompare(b.productId));
         for (const item of sortedItems) {
           const [rows] = await connection.execute<ProductRow[]>(
-            'SELECT id, name, price, stock_quantity FROM shopping_products WHERE id = ? FOR UPDATE', [item.productId]);
+            'SELECT id, name, price, stock_quantity FROM shopping_products WHERE id = ? AND deleted_at IS NULL FOR UPDATE', [item.productId]);
           const product = rows[0];
           if (!product) throw new ShoppingOrderError('A selected product is no longer available.');
           if (product.stock_quantity < item.quantity) {

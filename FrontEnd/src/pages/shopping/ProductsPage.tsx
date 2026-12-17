@@ -1,16 +1,19 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
-import { ImagePlus, Package, Pencil, Plus, Search, Tags, X } from 'lucide-react';
+import { ImagePlus, Package, Pencil, Plus, Search, Tags, Trash2, X } from 'lucide-react';
 import type { ShoppingCatalog, ShoppingProduct } from '../../../../DataBase/models.ts';
 import { MAX_PRODUCT_GALLERY_IMAGES } from '../../../../DataBase/shoppingProductMedia.ts';
+import { ConfirmModal } from '../../components/common/ConfirmModal';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
+import { ActionMenu } from '../../components/ui/Dropdown';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { Input } from '../../components/ui/Input';
 import { Modal } from '../../components/ui/Modal';
 import { Select } from '../../components/ui/Select';
 import { Textarea } from '../../components/ui/Textarea';
+import { useToast } from '../../components/ui/Toast';
 import { api } from '../../services/api';
 import { prepareProductImage, PRODUCT_IMAGE_TYPES } from '../../utils/productImage';
 
@@ -19,6 +22,7 @@ const formatPrice = new Intl.NumberFormat('en-US', { style: 'currency', currency
 const getErrorMessage = (error: unknown, fallback: string) => error instanceof Error ? error.message : fallback;
 
 export function ProductsPage() {
+  const { showToast } = useToast();
   const [catalog, setCatalog] = useState<ShoppingCatalog | null>(null);
   const [loadError, setLoadError] = useState('');
   const [loadAttempt, setLoadAttempt] = useState(0);
@@ -37,6 +41,8 @@ export function ProductsPage() {
   const [galleryError, setGalleryError] = useState('');
   const [galleryAttempt, setGalleryAttempt] = useState(0);
   const [preparingImages, setPreparingImages] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<ShoppingProduct | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -180,6 +186,24 @@ export function ProductsPage() {
     }
   }
 
+  async function deleteProduct() {
+    if (!deleteTarget || isDeleting) return;
+    setIsDeleting(true);
+    try {
+      await api.deleteShoppingProduct(deleteTarget.id);
+      setCatalog(current => current && {
+        ...current,
+        products: current.products.filter(product => product.id !== deleteTarget.id),
+      });
+      setDeleteTarget(null);
+      showToast('Product deleted.', 'success');
+    } catch (error) {
+      showToast(getErrorMessage(error, 'Could not delete the product.'), 'error');
+    } finally {
+      setIsDeleting(false);
+    }
+  }
+
   const isProductForm = dialog === 'product';
   const columnClass = 'whitespace-nowrap px-5 py-3.5 text-left';
 
@@ -240,7 +264,10 @@ export function ProductsPage() {
                     <td className={columnClass}>{formatPrice.format(product.price)}</td>
                     <td className={columnClass}>{product.stockQuantity.toLocaleString('en-US')}</td>
                     <td className={columnClass}>
-                      <Button type="button" size="sm" variant="ghost" onClick={() => openProduct(product)} aria-label={`Edit ${product.name}`} leftIcon={<Pencil size={14} />}>Edit</Button>
+                      <ActionMenu floating actions={[
+                        { label: 'Edit', icon: <Pencil size={16} />, onClick: () => openProduct(product) },
+                        { label: 'Delete', icon: <Trash2 size={16} />, onClick: () => setDeleteTarget(product), variant: 'danger' },
+                      ]} />
                     </td>
                   </tr>
                 ))}
@@ -317,6 +344,15 @@ export function ProductsPage() {
           </div>
         </form>
       </Modal>
+      <ConfirmModal
+        isOpen={deleteTarget !== null}
+        onClose={() => { if (!isDeleting) setDeleteTarget(null); }}
+        onConfirm={deleteProduct}
+        title="Delete Product"
+        message={`Remove “${deleteTarget?.name ?? ''}” from Products and the public shop? Existing orders will keep their product details.`}
+        confirmText="Delete Product"
+        isLoading={isDeleting}
+      />
     </div>
   );
 }
