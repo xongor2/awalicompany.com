@@ -82,10 +82,12 @@ interface BillingRow extends RowDataPacket {
 export const shoppingOrders = {
   getDetails,
 
-  async listBillingTransactions(): Promise<ShoppingBillingTransaction[]> {
+  async listBillingTransactions(customerId?: string): Promise<ShoppingBillingTransaction[]> {
     const rows = await query<BillingRow[]>(`SELECT id, created_at, total,
       COALESCE(payment_status, CASE WHEN status = 'Cancelled' THEN 'Rejected' ELSE 'Pending' END) AS payment_status
-      FROM shopping_orders ORDER BY created_at DESC, id DESC`);
+      FROM shopping_orders
+      ${customerId === undefined ? '' : 'WHERE checkout_details IS NOT NULL AND created_by_user_id = ?'}
+      ORDER BY created_at DESC, id DESC`, customerId === undefined ? [] : [customerId]);
     return rows.map(row => ({ id: row.id, date: row.created_at.toISOString(), status: row.payment_status, amount: Number(row.total) }));
   },
 
