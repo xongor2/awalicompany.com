@@ -10,7 +10,9 @@ import { ConfirmModal } from '../../components/common/ConfirmModal';
 import { useToast } from '../../components/ui/Toast';
 import { api } from '../../services/api';
 import { RoleDefinition } from '../../types';
-import { ROLE_PAGES, RoleFormModal } from './RoleFormModal';
+import { canAccessSection } from '../../utils/pageAccess';
+import { RoleFormModal } from './RoleFormModal';
+import { ROLE_PAGES } from './rolePages';
 
 const StatCard: React.FC<{ icon: React.ReactNode; value: number; label: string }> = ({ icon, value, label }) => (
   <Card className="shadow-none">
@@ -151,7 +153,7 @@ export const RolesPage: React.FC = () => {
                       </span>
                     </td>
                     <td className="px-4 py-4 font-semibold text-[#171A2B] dark:text-[#D9DDE8]">
-                      {role.pageAccess.length} of {ROLE_PAGES.length} pages
+                      {ROLE_PAGES.filter(page => canAccessSection(role.pageAccess, page.id, role.name)).length} of {ROLE_PAGES.length} pages
                     </td>
                     <td className="px-4 py-4 font-semibold text-[#171A2B] dark:text-[#D9DDE8]">{role.userCount || 0}</td>
                     <td className="px-6 py-4 text-right">
