@@ -1,4 +1,4 @@
-import { ClipboardList, Package, ReceiptText, ShoppingBag } from 'lucide-react';
+import { ClipboardList, CreditCard, Package, ReceiptText, ShoppingBag } from 'lucide-react';
 
 export const shoppingHome = {
   id: 'shopping',
@@ -13,5 +13,12 @@ export const shoppingChildren = [
   { id: 'shopping-my-orders', path: '/shopping/my-orders', label: 'My Orders', icon: ReceiptText, description: 'Personal shopping orders' },
 ] as const;
 
-export const shoppingSections = [shoppingHome, ...shoppingChildren] as const;
+export const shoppingBilling = {
+  id: 'shopping-billing',
+  path: '/admin/billing',
+  label: 'Billing',
+  icon: CreditCard,
+} as const;
+
+export const shoppingSections = [shoppingHome, ...shoppingChildren, shoppingBilling] as const;
 export type ShoppingSection = (typeof shoppingSections)[number]['id'];

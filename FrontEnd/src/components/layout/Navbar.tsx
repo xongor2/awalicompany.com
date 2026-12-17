@@ -90,7 +90,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           <div className="flex items-center gap-1.5 text-xs text-[#8A90A2]">
             <span>Home</span>
             <span>&gt;</span>
-            {shoppingTitle && currentSection !== 'shopping' && <><span>Shopping</span><span>&gt;</span></>}
+            {user?.role !== 'Customer' && shoppingTitle && currentSection !== 'shopping' && <><span>Shopping</span><span>&gt;</span></>}
             <span className="capitalize">{sectionTitle}</span>
           </div>
         </div>
