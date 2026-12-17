@@ -1,7 +1,7 @@
 import { User, Property, PropertyLocationCategory, PropertyLocationKind, Service, EducationOpportunity, HealthSpecialty, Quotation, QuickPopup, QuickPopupDisplayPage, QuickPopupStatus, BlogPost, DashboardStats, Agency, Customer, Commission, CommissionService, AgencyPayment, RoleDefinition } from '../types';
 import { SAMPLE_AGENCIES } from '../data/sampleAgencies';
 import type { PublicShopCatalog, ShoppingCatalog, ShoppingProduct, ShoppingProductCategory, ShoppingProductInput } from '../../../DataBase/models.ts';
-import type { ShopCheckoutInput, ShoppingOrder, ShoppingOrderDetails, ShoppingOrderInput, ShoppingOrderNotifications, ShoppingOrdersData, ShoppingOrderStatus } from '../../../DataBase/models.ts';
+import type { ShopCheckoutInput, ShoppingBillingTransaction, ShoppingOrder, ShoppingOrderDetails, ShoppingOrderInput, ShoppingOrderNotifications, ShoppingOrdersData, ShoppingOrderStatus, ShoppingPaymentStatus } from '../../../DataBase/models.ts';
 
 const API_BASE = '/api';
 type CustomerPayload = Omit<Customer, 'id' | 'createdAt' | 'updatedAt' | 'createdByUserId' | 'createdByName' | 'createdByEmail'>;
@@ -51,6 +51,18 @@ export const api = {
 
   async getShoppingOrders(signal?: AbortSignal): Promise<ShoppingOrdersData> {
     const res = await fetch(`${API_BASE}/shopping/orders`, { headers: getAuthHeaders(), signal });
+    return handleResponse(res);
+  },
+
+  async getShoppingBilling(signal?: AbortSignal): Promise<ShoppingBillingTransaction[]> {
+    const res = await fetch(`${API_BASE}/shopping/billing`, { headers: getAuthHeaders(), signal });
+    return handleResponse(res);
+  },
+
+  async recordShoppingPaymentStatus(id: string, status: ShoppingPaymentStatus): Promise<void> {
+    const res = await fetch(`${API_BASE}/shopping/billing/${encodeURIComponent(id)}/status`, {
+      method: 'PUT', headers: getAuthHeaders(), body: JSON.stringify({ status }),
+    });
     return handleResponse(res);
   },
 

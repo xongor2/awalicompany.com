@@ -38,6 +38,8 @@ shoppingProductRouter.use((req: AuthenticatedRequest, res, next) => {
 });
 
 const text = (value: unknown) => typeof value === 'string' ? value.trim() : '';
+const isValidPrice = (value: unknown): value is number =>
+  typeof value === 'number' && /^\d{1,10}(\.\d{1,2})?$/.test(String(value));
 const hasDatabaseCode = (error: unknown, code: string) =>
   typeof error === 'object' && error !== null && 'code' in error && error.code === code;
 
@@ -57,15 +59,18 @@ function parseProduct(body: Record<string, unknown>, editing: boolean): Shopping
   const name = text(body.name);
   const categoryId = text(body.categoryId);
   const description = text(body.description);
-  const { price, stockQuantity, thumbnail, gallery } = body;
+  const { price, originalPrice, stockQuantity, thumbnail, gallery } = body;
 
   if (!name || name.length > 191) throw new Error('Enter a product name up to 191 characters.');
   if (!categoryId || categoryId.length > 64) throw new Error('Choose a product category.');
   if ((body.description !== undefined && typeof body.description !== 'string') || description.length > 3000) {
     throw new Error('Enter a description up to 3,000 characters.');
   }
-  if (typeof price !== 'number' || !/^\d{1,10}(\.\d{1,2})?$/.test(String(price))) {
+  if (!isValidPrice(price)) {
     throw new Error('Enter a valid USD price with up to two decimal places.');
+  }
+  if (originalPrice != null && (!isValidPrice(originalPrice) || originalPrice <= price)) {
+    throw new Error('Original price must be greater than current price and have up to two decimal places.');
   }
   if (typeof stockQuantity !== 'number' || !Number.isInteger(stockQuantity) || stockQuantity < 0 || stockQuantity > 4294967295) {
     throw new Error('Enter a valid whole number for stock quantity.');
@@ -77,7 +82,7 @@ function parseProduct(body: Record<string, unknown>, editing: boolean): Shopping
     !gallery.every(image => isProductImage(image, MAX_PRODUCT_GALLERY_IMAGE_LENGTH)))) {
     throw new Error(`The gallery accepts up to ${MAX_PRODUCT_GALLERY_IMAGES} valid JPG, PNG, or WebP photos.`);
   }
-  return { name, categoryId, description, price, stockQuantity, thumbnail: thumbnail as string | undefined, gallery };
+  return { name, categoryId, description, price, originalPrice, stockQuantity, thumbnail: thumbnail as string | undefined, gallery };
 }
 
 shoppingProductRouter.get('/', asyncHandler(async (_req, res) => res.json(await shoppingCatalog.list())));

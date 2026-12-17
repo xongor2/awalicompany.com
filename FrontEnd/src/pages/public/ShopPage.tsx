@@ -98,7 +98,12 @@ export function ShopPage({ shopCart, onOpenCart }: ShopPageProps) {
                     </p>
                   )}
                   <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-5">
-                    <span className="text-xl font-bold tabular-nums">{priceFormatter.format(product.price)}</span>
+                    <span className="flex flex-wrap items-baseline gap-x-2 tabular-nums">
+                      <span className="text-xl font-bold">{priceFormatter.format(product.price)}</span>
+                      {product.originalPrice != null && <s className="text-sm text-[#5F667A] dark:text-[#AEB4C7]">
+                        <span className="sr-only">Original price </span>{priceFormatter.format(product.originalPrice)}
+                      </s>}
+                    </span>
                     <Button
                       type="button"
                       size="sm"
@@ -124,6 +129,7 @@ export function ShopPage({ shopCart, onOpenCart }: ShopPageProps) {
             product={selectedProduct}
             category={categoryNames.get(selectedProduct.categoryId)}
             formattedPrice={priceFormatter.format(selectedProduct.price)}
+            formattedOriginalPrice={selectedProduct.originalPrice == null ? undefined : priceFormatter.format(selectedProduct.originalPrice)}
             quantityInCart={shopCart.cart.get(selectedProduct.id) ?? 0}
             onAddToCart={quantity => {
               shopCart.changeQuantity(selectedProduct.id, current =>

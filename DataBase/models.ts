@@ -274,6 +274,7 @@ export interface ShoppingProductInput {
   categoryId: string;
   description: string;
   price: number;
+  originalPrice?: number | null;
   stockQuantity: number;
   thumbnail?: string;
   gallery?: string[];
@@ -282,6 +283,7 @@ export interface ShoppingProductInput {
 export interface ShoppingProduct extends Omit<ShoppingProductInput, 'thumbnail' | 'gallery'> {
   id: string;
   thumbnail: string | null;
+  originalPrice: number | null;
 }
 
 export interface ShoppingCatalog {
@@ -295,6 +297,16 @@ export interface PublicShopCatalog {
 }
 
 export type ShoppingOrderStatus = 'Pending' | 'Completed' | 'Cancelled';
+
+export const shoppingPaymentStatuses = ['Paid', 'Pending', 'Rejected'] as const;
+export type ShoppingPaymentStatus = (typeof shoppingPaymentStatuses)[number];
+
+export interface ShoppingBillingTransaction {
+  id: string;
+  date: string;
+  status: ShoppingPaymentStatus;
+  amount: number;
+}
 
 export interface ShoppingOrderInput {
   id: string;

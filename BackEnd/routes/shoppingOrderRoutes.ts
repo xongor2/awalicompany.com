@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { shoppingOrders, ShoppingOrderError } from '../../DataBase/shoppingOrders.ts';
 import { shoppingOrderNotifications } from '../../DataBase/shoppingOrderNotifications.ts';
-import { mobileMoneyProviders, type ShopCheckoutDetails, type ShoppingOrderInput } from '../../DataBase/models.ts';
+import { mobileMoneyProviders, shoppingPaymentStatuses, type ShopCheckoutDetails, type ShoppingOrderInput } from '../../DataBase/models.ts';
 import { asyncHandler } from '../middleware/asyncHandler.ts';
 import { authMiddleware, AuthenticatedRequest } from '../middleware/authMiddleware.ts';
 import { isSingleEmail } from '../services/transactionalEmail.ts';
@@ -28,6 +28,24 @@ shoppingOrderActivityRouter.put('/notifications/:id/read', authMiddleware, async
 shoppingOrderActivityRouter.get('/my-orders', authMiddleware, asyncHandler(async (req: AuthenticatedRequest, res) => {
   res.set('Cache-Control', 'no-store');
   return res.json(await shoppingOrders.listForCustomer(req.user!.id, req.user!.email));
+}));
+
+shoppingOrderActivityRouter.get('/billing', authMiddleware, asyncHandler(async (req: AuthenticatedRequest, res) => {
+  if (!req.user?.pageAccess.includes('shopping-billing')) {
+    return res.status(403).json({ error: 'Your role does not have access to Billing.' });
+  }
+  res.set('Cache-Control', 'no-store');
+  return res.json(await shoppingOrders.listBillingTransactions());
+}));
+
+shoppingOrderActivityRouter.put('/billing/:id/status', authMiddleware, asyncHandler(async (req: AuthenticatedRequest, res) => {
+  if (req.user?.role !== 'Admin' || !req.user.pageAccess.includes('shopping-billing')) {
+    return res.status(403).json({ error: 'Only an Admin with Billing access can record payment status.' });
+  }
+  const status = shoppingPaymentStatuses.find(value => value === req.body?.status);
+  if (!status || !uuid.test(req.params.id)) return res.status(400).json({ error: 'Choose a valid transaction and payment status.' });
+  if (!await shoppingOrders.recordPaymentStatus(req.params.id, status)) return res.status(404).json({ error: 'Transaction not found.' });
+  return res.sendStatus(204);
 }));
 
 shoppingOrderRouter.use(authMiddleware);
