@@ -97,14 +97,14 @@ export const Navbar: React.FC<NavbarProps> = ({
       </div>
 
       {/* Center: Global Search Bar */}
-      <div className="hidden lg:flex items-center justify-center flex-1 max-w-md mx-6">
+      {user?.role !== 'Customer' && <div className="hidden lg:flex items-center justify-center flex-1 max-w-md mx-6">
         <SearchInput
           value={globalSearch}
           onChange={onGlobalSearchChange}
           placeholder="Search properties, users, services..."
           width="w-full"
         />
-      </div>
+      </div>}
 
       {/* Right: Theme Toggle, Notifications, Profile Dropdown */}
       <div className="flex items-center gap-2 sm:gap-3">

@@ -1093,6 +1093,12 @@ export async function initializeDatabase():Promise<void>{
         AND NOT EXISTS (SELECT 1 FROM app_migrations WHERE migration_key = 'shopping-subpages-access-v1')`, [section, section]);
   }
   await query("INSERT IGNORE INTO app_migrations (migration_key) VALUES ('shopping-subpages-access-v1')");
+  await query(`UPDATE roles
+    SET page_access = JSON_ARRAY_APPEND(page_access, '$', 'dashboard')
+    WHERE name = 'Customer'
+      AND JSON_CONTAINS(page_access, JSON_QUOTE('dashboard')) = 0
+      AND NOT EXISTS (SELECT 1 FROM app_migrations WHERE migration_key = 'customer-dashboard-v1')`);
+  await query("INSERT IGNORE INTO app_migrations (migration_key) VALUES ('customer-dashboard-v1')");
   await ensureConfiguredAdmin();
   await query('DELETE FROM sessions WHERE expires_at <= NOW()');
   console.log('[DataBase] MySQL schema and production data are ready.');
