@@ -26,7 +26,7 @@ import {
 import { BrandLogo } from '../common/BrandLogo';
 import { useAuth } from '../../context/AuthContext';
 import { canAccessSection } from '../../utils/pageAccess';
-import { shoppingChildren, shoppingHome, shoppingSections } from '../../pages/shopping/shoppingSections';
+import { shoppingBilling, shoppingChildren, shoppingHome, shoppingSections } from '../../pages/shopping/shoppingSections';
 import type { ShoppingSection } from '../../pages/shopping/shoppingSections';
 
 export type NavSection = 'dashboard' | 'health' | 'education' | 'properties' | 'property-form' | 'countries' | 'cities' | 'services' | ShoppingSection | 'quotations' | 'partners' | 'payments' | 'customers' | 'commissions' | 'invoices' | 'settings' | 'blogs' | 'quick-popup' | 'users' | 'roles' | 'profile';
@@ -45,6 +45,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onMobileClose
 }) => {
   const { user, logout } = useAuth();
+  const isCustomer = user?.role === 'Customer';
   const isPropertySection = currentSection === 'properties' || currentSection === 'property-form' || currentSection === 'countries' || currentSection === 'cities';
   const isShoppingSection = shoppingSections.some(section => section.id === currentSection);
   const isPartnersSection = currentSection === 'partners' || currentSection === 'payments' || currentSection === 'customers' || currentSection === 'commissions' || currentSection === 'invoices';
@@ -59,7 +60,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const isPropertiesExpanded = expandedSection === 'properties';
   const isSettingsExpanded = expandedSection === 'settings';
   const pageAccess = user?.pageAccess ?? [];
-  const canAccess = (section: NavSection) => canAccessSection(pageAccess, section);
+  const canAccess = (section: NavSection) => canAccessSection(pageAccess, section, user?.role);
 
   useEffect(() => {
     if (isPropertySection) {
@@ -75,7 +76,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
     }
   }, [isPropertySection, isShoppingSection, isPartnersSection, isSettingsSection]);
 
-  const visibleShoppingChildren = shoppingChildren.filter(child => canAccess(child.id));
+  const visibleShoppingChildren = [...shoppingChildren, shoppingBilling].filter(child => canAccess(child.id));
+
+  const propertyChildren = [
+    { id: 'countries' as NavSection, label: 'Countries', icon: Globe2 },
+    { id: 'cities' as NavSection, label: 'Cities', icon: MapPin },
+  ];
 
   const partnerChildren = [
     { id: 'payments' as NavSection, label: 'Payments', icon: CreditCard },
@@ -102,11 +108,24 @@ export const Sidebar: React.FC<SidebarProps> = ({
     { id: 'quotations' as NavSection, label: 'Quotations', icon: ScrollText },
     { id: 'partners' as NavSection, label: 'Partners', icon: ShieldCheck },
     { id: 'settings' as NavSection, label: 'Settings', icon: Settings },
-  ].filter(item => {
+  ];
+
+  const visibleNavItems = navItems.filter(item => {
     if (item.id === 'shopping') return canAccess('shopping') || visibleShoppingChildren.length > 0;
     if (item.id === 'partners') return canAccess('partners') || partnerChildren.length > 0;
     if (item.id === 'settings') return canAccess('settings') || settingsChildren.length > 0;
     return canAccess(item.id);
+  });
+
+  const customerNavItems = navItems.flatMap(item => {
+    const parent = canAccess(item.id) ? [item] : [];
+    switch (item.id) {
+      case 'properties': return [...parent, ...propertyChildren.filter(child => canAccess(child.id))];
+      case 'shopping': return [...parent, ...visibleShoppingChildren];
+      case 'partners': return [...parent, ...partnerChildren];
+      case 'settings': return [...parent, ...settingsChildren];
+      default: return parent;
+    }
   });
 
   const handleNavClick = (id: NavSection) => {
@@ -130,18 +149,19 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
       {/* Main Navigation Links */}
       <nav className="flex-1 px-4 py-6 space-y-1.5 overflow-y-auto">
-        {navItems.map((item) => {
+        {(isCustomer ? customerNavItems : visibleNavItems).map(item => {
           const Icon = item.icon;
-          const isPropertiesItem = item.id === 'properties';
-          const isSettingsItem = item.id === 'settings';
-          const group = item.id === 'shopping'
+          const isPropertiesItem = !isCustomer && item.id === 'properties';
+          const isSettingsItem = !isCustomer && item.id === 'settings';
+          const group = isCustomer ? null : item.id === 'shopping'
             ? { id: item.id, active: isShoppingSection, children: visibleShoppingChildren, label: 'Shopping' }
             : item.id === 'partners'
               ? { id: item.id, active: isPartnersSection, children: partnerChildren, label: 'Partners' }
               : null;
+          const matchesPage = item.id === currentSection || (item.id === 'properties' && currentSection === 'property-form');
           const isActive = isPropertiesItem
             ? isPropertySection
-            : isSettingsItem ? isSettingsSection : (group?.active ?? (currentSection === item.id));
+            : isSettingsItem ? isSettingsSection : (group?.active ?? matchesPage);
 
           if (isPropertiesItem) {
             return (
@@ -170,10 +190,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
                 {isPropertiesExpanded && (
                   <div className="ml-5 mt-1.5 space-y-1 border-l border-[#3A4070] pl-3">
-                    {[
-                      { id: 'countries' as NavSection, label: 'Countries', icon: Globe2 },
-                      { id: 'cities' as NavSection, label: 'Cities', icon: MapPin },
-                    ].map(child => {
+                    {propertyChildren.map(child => {
                       const ChildIcon = child.icon;
                       const isChildActive = currentSection === child.id;
                       return (
@@ -294,6 +311,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <button
               key={item.id}
               onClick={() => handleNavClick(item.id)}
+              aria-current={isActive ? 'page' : undefined}
               className={`w-full flex items-center gap-3.5 px-3.5 py-3 rounded-lg text-sm font-medium transition-all cursor-pointer ${
                 isActive
                   ? 'bg-[#FF7817] text-white font-semibold shadow-md'
@@ -307,19 +325,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         })}
       </nav>
 
-      {/* Account and logout */}
-      <div className="p-4 border-t border-[#D9DDE8] dark:border-[#252B5C] space-y-4">
-        {/* User Card */}
-        <div className="px-3 py-2 rounded-lg bg-white border border-[#D9DDE8] dark:bg-[#252B5C]/40 dark:border-[#252B5C]/50">
-          <p className="text-xs font-semibold text-[#171A2B] dark:text-white truncate">
-            {user?.name || 'Ahmed Ali'}
-          </p>
-          <p className="text-[10px] text-[#5F667A] dark:text-[#8A90A2] truncate">
-            {user?.role || 'Administrator'}
-          </p>
-        </div>
-
-        {/* Logout */}
+      <div className="p-4 border-t border-[#D9DDE8] dark:border-[#252B5C]">
         <button
           onClick={() => logout()}
           className="w-full flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium text-[#171A2B] hover:text-rose-600 hover:bg-rose-50 dark:text-[#D9DDE8] dark:hover:text-rose-300 dark:hover:bg-rose-950/20 rounded-lg transition-colors cursor-pointer"

@@ -28,8 +28,8 @@ const PAGE_ORDER: NavSection[] = [
   'profile',
 ];
 
-export const canAccessSection = (pageAccess: readonly string[], section: NavSection): boolean =>
-  pageAccess.includes(SECTION_PERMISSION[section] ?? section);
+export const canAccessSection = (pageAccess: readonly string[], section: NavSection, role?: string): boolean =>
+  section === 'shopping-billing' ? role === 'Admin' : pageAccess.includes(SECTION_PERMISSION[section] ?? section);
 
-export const firstAccessibleSection = (pageAccess: readonly string[]): NavSection =>
-  PAGE_ORDER.find(section => canAccessSection(pageAccess, section)) ?? 'dashboard';
+export const firstAccessibleSection = (pageAccess: readonly string[], role?: string): NavSection =>
+  PAGE_ORDER.find(section => canAccessSection(pageAccess, section, role)) ?? 'dashboard';

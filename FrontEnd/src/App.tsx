@@ -66,9 +66,9 @@ const MainApplication: React.FC = () => {
   const [globalSearchTerm, setGlobalSearchTerm] = useState('');
   const pageAccess = user?.pageAccess ?? [];
   const requestedSection = dashboardRoute?.id ?? activeSection;
-  const currentSection = canAccessSection(pageAccess, requestedSection)
+  const currentSection = canAccessSection(pageAccess, requestedSection, user?.role)
     ? requestedSection
-    : firstAccessibleSection(pageAccess);
+    : firstAccessibleSection(pageAccess, user?.role);
   const currentViewMode = dashboardRoute || viewMode === 'dashboard'
     ? (user ? 'dashboard' : 'auth')
     : viewMode;
@@ -91,8 +91,8 @@ const MainApplication: React.FC = () => {
       const { search, hash } = window.location;
       window.history.replaceState(window.history.state, '', `${dashboardRoute.path}${search}${hash}`);
     }
-    if (dashboardRoute && user && !canAccessSection(user.pageAccess, dashboardRoute.id)) {
-      const section = firstAccessibleSection(user.pageAccess);
+    if (dashboardRoute && user && !canAccessSection(user.pageAccess, dashboardRoute.id, user.role)) {
+      const section = firstAccessibleSection(user.pageAccess, user.role);
       const fallbackRoute = dashboardRoutes.find(page => page.id === section);
       window.history.replaceState({ viewMode: 'dashboard', section }, '', fallbackRoute?.path ?? '/');
       setDashboardRoute(fallbackRoute);
@@ -132,7 +132,7 @@ const MainApplication: React.FC = () => {
   };
 
   const navigateToSection = (section: NavSection): boolean => {
-    if (!canAccessSection(pageAccess, section)) return false;
+    if (!canAccessSection(pageAccess, section, user?.role)) return false;
     const nextRoute = dashboardRoutes.find(page => page.id === section);
     const historyState = { viewMode: 'dashboard', section };
     if (nextRoute !== dashboardRoute || currentViewMode !== 'dashboard') {
@@ -323,7 +323,7 @@ const MainApplication: React.FC = () => {
       {currentSection === 'shopping-products' && <ProductsPage />}
       {currentSection === 'shopping-orders' && <OrdersPage />}
       {currentSection === 'shopping-my-orders' && <MyOrdersPage />}
-      {currentShoppingPage && currentSection === 'shopping' && (
+      {currentShoppingPage && (currentSection === 'shopping' || currentSection === 'shopping-billing') && (
         <ShoppingPage section={currentShoppingPage.id} />
       )}
 
