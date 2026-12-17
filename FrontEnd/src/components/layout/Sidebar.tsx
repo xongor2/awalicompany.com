@@ -60,7 +60,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const isPropertiesExpanded = expandedSection === 'properties';
   const isSettingsExpanded = expandedSection === 'settings';
   const pageAccess = user?.pageAccess ?? [];
-  const canAccess = (section: NavSection) => canAccessSection(pageAccess, section, user?.role);
+  const canAccess = (section: NavSection) => canAccessSection(pageAccess, section);
 
   useEffect(() => {
     if (isPropertySection) {

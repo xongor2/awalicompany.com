@@ -66,9 +66,9 @@ const MainApplication: React.FC = () => {
   const [globalSearchTerm, setGlobalSearchTerm] = useState('');
   const pageAccess = user?.pageAccess ?? [];
   const requestedSection = dashboardRoute?.id ?? activeSection;
-  const currentSection = canAccessSection(pageAccess, requestedSection, user?.role)
+  const currentSection = canAccessSection(pageAccess, requestedSection)
     ? requestedSection
-    : firstAccessibleSection(pageAccess, user?.role);
+    : firstAccessibleSection(pageAccess);
   const currentViewMode = dashboardRoute || viewMode === 'dashboard'
     ? (user ? 'dashboard' : 'auth')
     : viewMode;
@@ -91,8 +91,8 @@ const MainApplication: React.FC = () => {
       const { search, hash } = window.location;
       window.history.replaceState(window.history.state, '', `${dashboardRoute.path}${search}${hash}`);
     }
-    if (dashboardRoute && user && !canAccessSection(user.pageAccess, dashboardRoute.id, user.role)) {
-      const section = firstAccessibleSection(user.pageAccess, user.role);
+    if (dashboardRoute && user && !canAccessSection(user.pageAccess, dashboardRoute.id)) {
+      const section = firstAccessibleSection(user.pageAccess);
       const fallbackRoute = dashboardRoutes.find(page => page.id === section);
       window.history.replaceState({ viewMode: 'dashboard', section }, '', fallbackRoute?.path ?? '/');
       setDashboardRoute(fallbackRoute);
@@ -132,7 +132,7 @@ const MainApplication: React.FC = () => {
   };
 
   const navigateToSection = (section: NavSection): boolean => {
-    if (!canAccessSection(pageAccess, section, user?.role)) return false;
+    if (!canAccessSection(pageAccess, section)) return false;
     const nextRoute = dashboardRoutes.find(page => page.id === section);
     const historyState = { viewMode: 'dashboard', section };
     if (nextRoute !== dashboardRoute || currentViewMode !== 'dashboard') {

@@ -120,7 +120,7 @@ export const RoleFormModal: React.FC<RoleFormModalProps> = ({ isOpen, role, onCl
             Check every page this role is allowed to open.
           </p>
           {ROLE_PAGE_GROUPS.map(group => {
-            const allowedCount = group.pages.filter(page => canAccessSection(pageAccess, page.id, role?.name)).length;
+            const allowedCount = group.pages.filter(page => canAccessSection(pageAccess, page.id)).length;
 
             return (
               <fieldset key={group.name} className="min-w-0 rounded-xl border border-[#D9DDE8] px-3 pb-3 dark:border-[#252B5C]">
@@ -131,7 +131,7 @@ export const RoleFormModal: React.FC<RoleFormModalProps> = ({ isOpen, role, onCl
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   {group.pages.map(page => {
                     const Icon = page.icon;
-                    const isSelected = canAccessSection(pageAccess, page.id, role?.name);
+                    const isSelected = canAccessSection(pageAccess, page.id);
 
                     return (
                       <button

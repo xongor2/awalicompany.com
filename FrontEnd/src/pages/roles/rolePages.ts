@@ -34,7 +34,7 @@ export const ROLE_PAGE_GROUPS: { name: string; pages: readonly RolePage[] }[] = 
     pages: [
       { ...shoppingHome, description: 'Shopping section access' },
       ...shoppingChildren,
-      { ...shoppingBilling, description: 'Shopping billing', accessNote: 'Admin only' },
+      { ...shoppingBilling, description: 'Shopping billing' },
     ],
   },
   {
