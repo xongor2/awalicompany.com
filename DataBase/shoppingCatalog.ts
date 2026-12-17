@@ -9,11 +9,12 @@ interface ProductRow extends RowDataPacket {
   name: string;
   description: string;
   price: string;
+  original_price: string | null;
   stock_quantity: number;
   thumbnail: string | null;
 }
 
-const productColumns = 'id, category_id, name, description, price, stock_quantity, thumbnail';
+const productColumns = 'id, category_id, name, description, price, original_price, stock_quantity, thumbnail';
 
 const toProduct = (row: ProductRow): ShoppingProduct => ({
   id: row.id,
@@ -21,6 +22,7 @@ const toProduct = (row: ProductRow): ShoppingProduct => ({
   name: row.name,
   description: row.description,
   price: Number(row.price),
+  originalPrice: row.original_price === null ? null : Number(row.original_price),
   stockQuantity: row.stock_quantity,
   thumbnail: row.thumbnail,
 });
@@ -53,17 +55,19 @@ export const shoppingCatalog = {
 
   async createProduct(product: ShoppingProductInput): Promise<ShoppingProduct> {
     const id = randomUUID();
-    const { categoryId, name, description, price, stockQuantity, thumbnail, gallery } = product;
-    await query(`INSERT INTO shopping_products (id, category_id, name, description, price, stock_quantity, thumbnail, gallery)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, [id, categoryId, name, description, price, stockQuantity, thumbnail ?? null, JSON.stringify(gallery ?? [])]);
-    return { id, categoryId, name, description, price, stockQuantity, thumbnail: thumbnail ?? null };
+    const { categoryId, name, description, price, originalPrice = null, stockQuantity, thumbnail, gallery } = product;
+    await query(`INSERT INTO shopping_products (id, category_id, name, description, price, original_price, stock_quantity, thumbnail, gallery)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, [id, categoryId, name, description, price, originalPrice, stockQuantity, thumbnail ?? null, JSON.stringify(gallery ?? [])]);
+    return { id, categoryId, name, description, price, originalPrice, stockQuantity, thumbnail: thumbnail ?? null };
   },
 
   async updateProduct(id: string, product: ShoppingProductInput): Promise<ShoppingProduct | null> {
     const result = await query<ResultSetHeader>(`UPDATE shopping_products SET
       category_id = ?, name = ?, description = ?, price = ?, stock_quantity = ?,
+      original_price = CASE WHEN ? THEN ? WHEN original_price > ? THEN original_price ELSE NULL END,
       thumbnail = COALESCE(?, thumbnail), gallery = COALESCE(?, gallery) WHERE id = ? AND deleted_at IS NULL`,
     [product.categoryId, product.name, product.description, product.price, product.stockQuantity,
+      product.originalPrice !== undefined, product.originalPrice ?? null, product.price,
       product.thumbnail ?? null, product.gallery === undefined ? null : JSON.stringify(product.gallery), id]);
     return result.affectedRows > 0 ? getProduct(id) : null;
   },

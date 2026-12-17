@@ -1,6 +1,6 @@
-import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
+import type { PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import { getMySQLPool, query } from './mysql.ts';
-import type { ShopCheckoutDetails, ShoppingOrder, ShoppingOrderDetails, ShoppingOrderInput, ShoppingOrdersData, ShoppingOrderStatus } from './models.ts';
+import type { ShopCheckoutDetails, ShoppingBillingTransaction, ShoppingOrder, ShoppingOrderDetails, ShoppingOrderInput, ShoppingOrdersData, ShoppingOrderStatus, ShoppingPaymentStatus } from './models.ts';
 
 interface OrderRow extends RowDataPacket {
   id: string;
@@ -72,8 +72,27 @@ async function getDetails(id: string): Promise<ShoppingOrderDetails | null> {
 // Checkout orders stay attached to the account that placed them. Staff-entered orders use the customer email.
 const customerOrderScope = '((checkout_details IS NOT NULL AND created_by_user_id = ?) OR (checkout_details IS NULL AND customer_email = ?))';
 
+interface BillingRow extends RowDataPacket {
+  id: string;
+  created_at: Date;
+  payment_status: ShoppingPaymentStatus;
+  total: string;
+}
+
 export const shoppingOrders = {
   getDetails,
+
+  async listBillingTransactions(): Promise<ShoppingBillingTransaction[]> {
+    const rows = await query<BillingRow[]>(`SELECT id, created_at, total,
+      COALESCE(payment_status, CASE WHEN status = 'Cancelled' THEN 'Rejected' ELSE 'Pending' END) AS payment_status
+      FROM shopping_orders ORDER BY created_at DESC, id DESC`);
+    return rows.map(row => ({ id: row.id, date: row.created_at.toISOString(), status: row.payment_status, amount: Number(row.total) }));
+  },
+
+  async recordPaymentStatus(id: string, status: ShoppingPaymentStatus): Promise<boolean> {
+    const result = await query<ResultSetHeader>('UPDATE shopping_orders SET payment_status = ? WHERE id = ?', [status, id]);
+    return result.affectedRows > 0;
+  },
 
   async listForCustomer(userId: string, email: string): Promise<ShoppingOrder[]> {
     const orders = await query<OrderRow[]>(

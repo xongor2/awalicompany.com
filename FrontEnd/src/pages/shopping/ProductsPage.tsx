@@ -17,7 +17,7 @@ import { useToast } from '../../components/ui/Toast';
 import { api } from '../../services/api';
 import { prepareProductImage, PRODUCT_IMAGE_TYPES } from '../../utils/productImage';
 
-const emptyDraft = { name: '', categoryId: '', description: '', price: '', stockQuantity: '0' };
+const emptyDraft = { name: '', categoryId: '', description: '', price: '', originalPrice: '', stockQuantity: '0' };
 const formatPrice = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 const getErrorMessage = (error: unknown, fallback: string) => error instanceof Error ? error.message : fallback;
 
@@ -79,7 +79,12 @@ export function ProductsPage() {
 
   function openProduct(product?: ShoppingProduct) {
     setEditingId(product?.id);
-    setDraft(product ? { ...product, price: String(product.price), stockQuantity: String(product.stockQuantity) } : emptyDraft);
+    setDraft(product ? {
+      ...product,
+      price: String(product.price),
+      originalPrice: product.originalPrice == null ? '' : String(product.originalPrice),
+      stockQuantity: String(product.stockQuantity),
+    } : emptyDraft);
     setThumbnail(product?.thumbnail ?? '');
     setThumbnailChanged(false);
     setGallery(product ? undefined : []);
@@ -159,6 +164,12 @@ export function ProductsPage() {
       setFormError('Choose a product thumbnail.');
       return;
     }
+    const price = Number(draft.price);
+    const originalPrice = draft.originalPrice === '' ? null : Number(draft.originalPrice);
+    if (originalPrice !== null && originalPrice <= price) {
+      setFormError('Original price must be greater than current price.');
+      return;
+    }
     setSaving(true);
     setFormError('');
     try {
@@ -166,7 +177,8 @@ export function ProductsPage() {
         name: draft.name.trim(),
         categoryId: draft.categoryId,
         description: draft.description.trim(),
-        price: Number(draft.price),
+        price,
+        originalPrice,
         stockQuantity: Number(draft.stockQuantity),
         thumbnail: thumbnailChanged ? thumbnail : undefined,
         gallery: galleryChanged ? gallery : undefined,
@@ -261,7 +273,14 @@ export function ProductsPage() {
                       </div>
                     </td>
                     <td className={columnClass}><span className="rounded-full bg-[#FFF1E6] px-2.5 py-1 text-xs font-medium text-[#994400] dark:bg-[#FF7817]/15 dark:text-[#FFAE75]">{categoryNames.get(product.categoryId)}</span></td>
-                    <td className={columnClass}>{formatPrice.format(product.price)}</td>
+                    <td className={columnClass}>
+                      <span className="font-medium">{formatPrice.format(product.price)}</span>
+                      {product.originalPrice != null && (
+                        <s className="block text-xs text-[#5F667A] dark:text-[#AEB4C7]">
+                          <span className="sr-only">Original price </span>{formatPrice.format(product.originalPrice)}
+                        </s>
+                      )}
+                    </td>
                     <td className={columnClass}>{product.stockQuantity.toLocaleString('en-US')}</td>
                     <td className={columnClass}>
                       <ActionMenu floating actions={[
@@ -294,9 +313,11 @@ export function ProductsPage() {
                   <Button type="button" variant="secondary" className="h-11 shrink-0" onClick={() => openCategory(true)}>Add Category</Button>
                 </div>
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <Input label="Price (USD)" type="number" min="0" max="9999999999.99" step="0.01" required placeholder="0.00" value={draft.price} onChange={event => updateDraft('price', event.target.value)} />
-                  <Input label="Stock Quantity" type="number" min="0" max="4294967295" step="1" required value={draft.stockQuantity} onChange={event => updateDraft('stockQuantity', event.target.value)} />
+                  <Input label="Current Price (USD)" type="number" min="0" max="9999999999.99" step="0.01" required placeholder="0.00" value={draft.price} onChange={event => updateDraft('price', event.target.value)} />
+                  <Input label="Original Price (USD)" type="number" min="0" max="9999999999.99" step="0.01" value={draft.originalPrice}
+                    helperText="Optional. Leave blank when there’s no discount." onChange={event => updateDraft('originalPrice', event.target.value)} />
                 </div>
+                <Input label="Stock Quantity" type="number" min="0" max="4294967295" step="1" required value={draft.stockQuantity} onChange={event => updateDraft('stockQuantity', event.target.value)} />
                 <Textarea label="Description (optional)" value={draft.description} maxLength={3000} placeholder="Describe the product" onChange={event => updateDraft('description', event.target.value)} />
                 <div className="space-y-2 border-t border-[#D9DDE8] pt-4 dark:border-[#252B5C]">
                   <Input label="Thumbnail" type="file" accept={PRODUCT_IMAGE_TYPES}

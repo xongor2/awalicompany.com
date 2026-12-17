@@ -14,6 +14,7 @@ import { LocationCategoriesPage } from './pages/properties/LocationCategoriesPag
 import { PropertyFormPage } from './pages/properties/PropertyFormModal';
 import { ServicesListPage } from './pages/services/ServicesListPage';
 import { ShoppingPage } from './pages/shopping/ShoppingPage';
+import { BillingPage } from './pages/shopping/BillingPage';
 import { ProductsPage } from './pages/shopping/ProductsPage';
 import { OrdersPage } from './pages/shopping/OrdersPage';
 import { MyOrdersPage } from './pages/shopping/MyOrdersPage';
@@ -323,7 +324,8 @@ const MainApplication: React.FC = () => {
       {currentSection === 'shopping-products' && <ProductsPage />}
       {currentSection === 'shopping-orders' && <OrdersPage />}
       {currentSection === 'shopping-my-orders' && <MyOrdersPage />}
-      {currentShoppingPage && (currentSection === 'shopping' || currentSection === 'shopping-billing') && (
+      {currentSection === 'shopping-billing' && <BillingPage canRecordStatus={user?.role === 'Admin'} />}
+      {currentShoppingPage && currentSection === 'shopping' && (
         <ShoppingPage section={currentShoppingPage.id} />
       )}
 

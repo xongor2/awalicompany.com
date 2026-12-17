@@ -10,6 +10,7 @@ interface ShopProductDetailsProps {
   product: PublicShopCatalog['products'][number];
   category?: string;
   formattedPrice: string;
+  formattedOriginalPrice?: string;
   quantityInCart: number;
   onAddToCart: (quantity: number) => void;
   onViewCart: () => void;
@@ -25,7 +26,7 @@ const slideVariants = {
 const slideButtonClass =
   'absolute top-1/2 z-10 grid size-11 -translate-y-1/2 place-items-center rounded-full border border-[#E2E6EF] bg-white/95 text-[#171A2B] shadow-sm transition-colors hover:bg-[#FFF1E6] focus-visible:outline-2 focus-visible:outline-[#FF7817] dark:border-[#343B6A] dark:bg-[#181E44] dark:text-white dark:hover:bg-[#252B5C]';
 
-export default function ShopProductDetails({ product, category, formattedPrice, quantityInCart, onAddToCart, onViewCart, onClose }: ShopProductDetailsProps) {
+export default function ShopProductDetails({ product, category, formattedPrice, formattedOriginalPrice, quantityInCart, onAddToCart, onViewCart, onClose }: ShopProductDetailsProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const touchStart = useRef<{ x: number; y: number } | null>(null);
   const reduceMotion = useReducedMotion();
@@ -202,7 +203,12 @@ export default function ShopProductDetails({ product, category, formattedPrice, 
           <h2 id="shop-product-title" className="break-words font-heading text-2xl font-bold tracking-tight sm:text-3xl xl:text-4xl">
             {product.name}
           </h2>
-          <p className="mt-4 text-2xl font-bold tabular-nums sm:text-3xl">{formattedPrice}</p>
+          <p className="mt-4 flex flex-wrap items-baseline gap-x-3 tabular-nums">
+            <span className="text-2xl font-bold sm:text-3xl">{formattedPrice}</span>
+            {formattedOriginalPrice && <s className="text-base text-[#5F667A] dark:text-[#AEB4C7]">
+              <span className="sr-only">Original price </span>{formattedOriginalPrice}
+            </s>}
+          </p>
           {product.description && (
             <p className="mt-6 whitespace-pre-line break-words leading-relaxed text-[#5F667A] dark:text-[#AEB4C7]">
               {product.description}
