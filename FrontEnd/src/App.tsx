@@ -30,6 +30,7 @@ import { CommissionsPage } from './pages/agencies/CommissionsPage';
 import { InvoicesPage } from './pages/agencies/InvoicesPage';
 import { RolesPage } from './pages/roles/RolesPage';
 import { HealthPage } from './pages/health/HealthPage';
+import { HealthRecordPage } from './pages/health/HealthRecordPage';
 import { EducationPage } from './pages/education/EducationPage';
 import { SettingsPage } from './pages/settings/SettingsPage';
 import { PaymentApiPage } from './pages/settings/PaymentApiPage';
@@ -41,6 +42,7 @@ import { canAccessSection, firstAccessibleSection } from './utils/pageAccess';
 
 const dashboardRoutes = [
   ...shoppingSections,
+  { id: 'health-record', path: '/dashboard/health/records' },
   { id: 'payment-api', path: '/payment' },
   { id: 'partners', path: '/dashboard/partners' },
   { id: 'payments', path: '/dashboard/partners/payments' },
@@ -67,7 +69,9 @@ const MainApplication: React.FC = () => {
   const [selectedProperty, setSelectedProperty] = useState<Property | null>(null);
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
   const [globalSearchTerm, setGlobalSearchTerm] = useState('');
-  const pageAccess = user?.pageAccess.filter(page => page !== 'payment-api' || (user.role === 'Admin' && user.status === 'Active')) ?? [];
+  const pageAccess = user?.pageAccess.filter(page =>
+    (page !== 'payment-api' || (user.role === 'Admin' && user.status === 'Active')) &&
+    (page !== 'health-record' || user.status === 'Active')) ?? [];
   const requestedSection = dashboardRoute?.id ?? activeSection;
   const currentSection = canAccessSection(pageAccess, requestedSection)
     ? requestedSection
@@ -282,6 +286,7 @@ const MainApplication: React.FC = () => {
       )}
 
       {currentSection === 'health' && <HealthPage />}
+      {currentSection === 'health-record' && <HealthRecordPage />}
 
       {currentSection === 'education' && <EducationPage />}
 

@@ -49,6 +49,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   const sectionTitles: Record<Exclude<NavSection, ShoppingSection>, string> = {
     dashboard: 'Dashboard',
     health: 'Health',
+    'health-record': 'Health Record',
     education: 'Education',
     properties: 'Properties',
     'property-form': 'Property Form',
@@ -93,6 +94,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             <span>&gt;</span>
             {user?.role !== 'Customer' && shoppingTitle && currentSection !== 'shopping' && <><span>Shopping</span><span>&gt;</span></>}
             {currentSection === 'payment-api' && <><span>Settings</span><span>&gt;</span></>}
+            {currentSection === 'health-record' && user?.role !== 'Customer' && <><span>Health</span><span>&gt;</span></>}
             <span className="capitalize">{sectionTitle}</span>
           </div>
         </div>

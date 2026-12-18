@@ -264,6 +264,34 @@ export interface Inquiry {
   status: 'New' | 'In Progress' | 'Resolved' | 'Archived';
   created_at: string;
 }
+
+export const healthRecordDestinations = [
+  'Turkey (Istanbul / Ankara)',
+  'India (New Delhi / Mumbai)',
+  'UAE (Dubai / Abu Dhabi)',
+  'Germany / Europe',
+  'Local Consultation (Somalia)',
+] as const;
+
+export const healthRecordUrgencies = [
+  'Normal (Planning ahead)',
+  'Urgent (Within 1 to 2 weeks)',
+  'Emergency (Immediate medical evaluation)',
+] as const;
+
+export interface HealthRecordInput {
+  id: string;
+  patientName: string;
+  phone: string;
+  specialty: string;
+  preferredDestination: typeof healthRecordDestinations[number];
+  urgency: typeof healthRecordUrgencies[number];
+  medicalNotes: string;
+}
+
+export interface HealthRecord extends HealthRecordInput {
+  createdAt: string;
+}
 export interface ShoppingProductCategory {
   id: string;
   name: string;

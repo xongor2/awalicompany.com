@@ -480,6 +480,18 @@ CREATE TABLE IF NOT EXISTS newsletter_subscribers (
   subscribed_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS health_records (
+  id VARCHAR(36) PRIMARY KEY,
+  patient_name VARCHAR(150) NOT NULL,
+  phone VARCHAR(50) NOT NULL,
+  specialty VARCHAR(255) NOT NULL,
+  preferred_destination VARCHAR(100) NOT NULL,
+  urgency VARCHAR(100) NOT NULL,
+  medical_notes TEXT NOT NULL,
+  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  INDEX idx_health_records_created (created_at, id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS app_migrations (
   migration_key VARCHAR(191) PRIMARY KEY, applied_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

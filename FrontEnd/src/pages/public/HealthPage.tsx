@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   HeartPulse,
   Stethoscope,
@@ -23,6 +23,16 @@ import {
   HelpCircle,
 } from 'lucide-react';
 import { api } from '../../services/api';
+import { healthRecordDestinations, healthRecordUrgencies, type HealthRecordInput } from '../../../../DataBase/models.ts';
+
+const initialInquiry: Omit<HealthRecordInput, 'id'> = {
+  patientName: '',
+  phone: '',
+  specialty: '',
+  preferredDestination: healthRecordDestinations[0],
+  urgency: healthRecordUrgencies[0],
+  medicalNotes: '',
+};
 
 const hospitalSlides = Array.from(
   { length: 11 },
@@ -59,6 +69,10 @@ export const HealthPage: React.FC<HealthPageProps> = ({
   const [activeModalSpecialty, setActiveModalSpecialty] = useState<Specialty | null>(null);
   const [isInquiryModalOpen, setIsInquiryModalOpen] = useState(false);
   const [inquirySuccess, setInquirySuccess] = useState(false);
+  const [inquirySubmitting, setInquirySubmitting] = useState(false);
+  const [inquiryError, setInquiryError] = useState('');
+  const submittingInquiry = useRef(false);
+  const pendingInquiry = useRef<{ id: string; payload: string } | null>(null);
   const [hospitalSlide, setHospitalSlide] = useState({
     current: 0,
     previous: 0,
@@ -66,15 +80,17 @@ export const HealthPage: React.FC<HealthPageProps> = ({
   });
 
   // Inquiry form state
-  const [inquiryForm, setInquiryForm] = useState({
-    patientName: '',
-    phone: '',
-    email: '',
-    specialty: 'Cardiology & Heart Surgery',
-    preferredDestination: 'Turkey (Istanbul / Ankara)',
-    urgency: 'Normal (Planning ahead)',
-    medicalNotes: '',
-  });
+  const [inquiryForm, setInquiryForm] = useState({ ...initialInquiry });
+  const inquirySpecialty = inquiryForm.specialty || specialties[0]?.name || 'Hospital & Clinic Advisory';
+
+  useEffect(() => {
+    if (!inquirySuccess) return;
+    const timer = window.setTimeout(() => {
+      setInquirySuccess(false);
+      setIsInquiryModalOpen(false);
+    }, 3500);
+    return () => window.clearTimeout(timer);
+  }, [inquirySuccess]);
 
   useEffect(() => {
     let active = true;
@@ -222,22 +238,35 @@ export const HealthPage: React.FC<HealthPageProps> = ({
     return s.category === selectedCategory;
   });
 
-  const handleInquirySubmit = (e: React.FormEvent) => {
+  const handleInquirySubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setInquirySuccess(true);
-    setTimeout(() => {
-      setInquirySuccess(false);
-      setIsInquiryModalOpen(false);
-      setInquiryForm({
-        patientName: '',
-        phone: '',
-        email: '',
-        specialty: 'Cardiology & Heart Surgery',
-        preferredDestination: 'Turkey (Istanbul / Ankara)',
-        urgency: 'Normal (Planning ahead)',
-        medicalNotes: '',
-      });
-    }, 3500);
+    if (submittingInquiry.current) return;
+    submittingInquiry.current = true;
+    setInquirySubmitting(true);
+    setInquiryError('');
+    try {
+      const request = { ...inquiryForm, specialty: inquirySpecialty };
+      const payload = JSON.stringify(request);
+      if (pendingInquiry.current?.payload !== payload) {
+        pendingInquiry.current = { id: crypto.randomUUID(), payload };
+      }
+      await api.submitHealthRecord({ ...request, id: pendingInquiry.current.id });
+      setInquirySuccess(true);
+      setInquiryForm({ ...initialInquiry });
+      pendingInquiry.current = null;
+    } catch (error) {
+      setInquiryError(error instanceof Error ? error.message : 'Unable to submit your medical request. Please try again.');
+    } finally {
+      submittingInquiry.current = false;
+      setInquirySubmitting(false);
+    }
+  };
+
+  const closeInquiry = () => {
+    if (submittingInquiry.current) return;
+    setInquirySuccess(false);
+    setInquiryError('');
+    setIsInquiryModalOpen(false);
   };
 
   const openInquiryForSpecialty = (spec: Specialty) => {
@@ -933,19 +962,21 @@ export const HealthPage: React.FC<HealthPageProps> = ({
       {/* MODAL 2: MEDICAL INQUIRY & CONSULTATION REQUEST */}
       {isInquiryModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-xs animate-in fade-in duration-200">
-          <div className="relative w-full max-w-lg bg-white dark:bg-[#111638] rounded-3xl border border-[#E2E6EF] dark:border-[#202754] shadow-2xl p-6 sm:p-8 space-y-6">
+          <div className="relative w-full max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto bg-white dark:bg-[#111638] rounded-3xl border border-[#E2E6EF] dark:border-[#202754] shadow-2xl p-6 sm:p-8 space-y-6" role="dialog" aria-modal="true" aria-labelledby="medical-request-title">
             <div className="flex items-center justify-between border-b border-[#E2E6EF] dark:border-[#202754] pb-4">
               <div>
                 <span className="text-xs font-bold text-[#FF7817] uppercase tracking-wider block">
                   AW Ali Health Division
                 </span>
-                <h3 className="font-heading text-lg font-bold text-[#151A46] dark:text-white">
+                <h3 id="medical-request-title" className="font-heading text-lg font-bold text-[#151A46] dark:text-white">
                   Medical Consultation Request
                 </h3>
               </div>
               <button
                 type="button"
-                onClick={() => setIsInquiryModalOpen(false)}
+                onClick={closeInquiry}
+                disabled={inquirySubmitting}
+                aria-label="Close medical request"
                 className="p-1.5 rounded-lg text-[#8A90A2] hover:text-[#171A2B] dark:hover:text-white"
               >
                 <X className="w-5 h-5" />
@@ -965,14 +996,17 @@ export const HealthPage: React.FC<HealthPageProps> = ({
                 </p>
               </div>
             ) : (
-              <form onSubmit={handleInquirySubmit} className="space-y-4">
+              <form onSubmit={handleInquirySubmit} className="space-y-4" aria-busy={inquirySubmitting}>
+                <fieldset disabled={inquirySubmitting} className="space-y-4 min-w-0">
                 <div>
-                  <label className="block text-xs font-bold text-[#171A2B] dark:text-[#D9DDE8] mb-1">
+                  <label htmlFor="medical-patient-name" className="block text-xs font-bold text-[#171A2B] dark:text-[#D9DDE8] mb-1">
                     Patient or Guardian Name *
                   </label>
                   <input
+                    id="medical-patient-name"
                     type="text"
                     required
+                    maxLength={150}
                     value={inquiryForm.patientName}
                     onChange={(e) =>
                       setInquiryForm({ ...inquiryForm, patientName: e.target.value })
@@ -984,12 +1018,14 @@ export const HealthPage: React.FC<HealthPageProps> = ({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-bold text-[#171A2B] dark:text-[#D9DDE8] mb-1">
+                    <label htmlFor="medical-phone" className="block text-xs font-bold text-[#171A2B] dark:text-[#D9DDE8] mb-1">
                       Phone / WhatsApp Number *
                     </label>
                     <input
+                      id="medical-phone"
                       type="tel"
                       required
+                      maxLength={50}
                       value={inquiryForm.phone}
                       onChange={(e) => setInquiryForm({ ...inquiryForm, phone: e.target.value })}
                       placeholder="+252 61..."
@@ -998,11 +1034,13 @@ export const HealthPage: React.FC<HealthPageProps> = ({
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold text-[#171A2B] dark:text-[#D9DDE8] mb-1">
+                    <label htmlFor="medical-specialty" className="block text-xs font-bold text-[#171A2B] dark:text-[#D9DDE8] mb-1">
                       Clinical Specialty *
                     </label>
                     <select
-                      value={inquiryForm.specialty}
+                      id="medical-specialty"
+                      required
+                      value={inquirySpecialty}
                       onChange={(e) =>
                         setInquiryForm({ ...inquiryForm, specialty: e.target.value })
                       }
@@ -1019,48 +1057,44 @@ export const HealthPage: React.FC<HealthPageProps> = ({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-bold text-[#171A2B] dark:text-[#D9DDE8] mb-1">
+                    <label htmlFor="medical-destination" className="block text-xs font-bold text-[#171A2B] dark:text-[#D9DDE8] mb-1">
                       Preferred Destination
                     </label>
                     <select
+                      id="medical-destination"
                       value={inquiryForm.preferredDestination}
                       onChange={(e) =>
-                        setInquiryForm({ ...inquiryForm, preferredDestination: e.target.value })
+                        setInquiryForm({ ...inquiryForm, preferredDestination: e.target.value as HealthRecordInput['preferredDestination'] })
                       }
                       className="w-full px-3.5 py-2.5 rounded-xl border border-[#D9DDE8] dark:border-[#252B5C] bg-[#F8F9FC] dark:bg-[#151A46] text-xs text-[#171A2B] dark:text-white focus:outline-none focus:border-[#FF7817]"
                     >
-                      <option value="Turkey (Istanbul / Ankara)">Turkey (Istanbul / Ankara)</option>
-                      <option value="India (New Delhi / Mumbai)">India (New Delhi / Mumbai)</option>
-                      <option value="UAE (Dubai / Abu Dhabi)">UAE (Dubai / Abu Dhabi)</option>
-                      <option value="Germany / Europe">Germany / Europe</option>
-                      <option value="Local Consultation (Somalia)">Local Consultation (Somalia)</option>
+                      {healthRecordDestinations.map(destination => <option key={destination} value={destination}>{destination}</option>)}
                     </select>
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold text-[#171A2B] dark:text-[#D9DDE8] mb-1">
+                    <label htmlFor="medical-urgency" className="block text-xs font-bold text-[#171A2B] dark:text-[#D9DDE8] mb-1">
                       Case Urgency
                     </label>
                     <select
+                      id="medical-urgency"
                       value={inquiryForm.urgency}
-                      onChange={(e) => setInquiryForm({ ...inquiryForm, urgency: e.target.value })}
+                      onChange={(e) => setInquiryForm({ ...inquiryForm, urgency: e.target.value as HealthRecordInput['urgency'] })}
                       className="w-full px-3.5 py-2.5 rounded-xl border border-[#D9DDE8] dark:border-[#252B5C] bg-[#F8F9FC] dark:bg-[#151A46] text-xs text-[#171A2B] dark:text-white focus:outline-none focus:border-[#FF7817]"
                     >
-                      <option value="Normal (Planning ahead)">Normal (Planning ahead)</option>
-                      <option value="Urgent (Within 1 to 2 weeks)">Urgent (Within 1 to 2 weeks)</option>
-                      <option value="Emergency (Immediate medical evaluation)">
-                        Emergency (Immediate evaluation)
-                      </option>
+                      {healthRecordUrgencies.map(urgency => <option key={urgency} value={urgency}>{urgency}</option>)}
                     </select>
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-[#171A2B] dark:text-[#D9DDE8] mb-1">
+                  <label htmlFor="medical-notes" className="block text-xs font-bold text-[#171A2B] dark:text-[#D9DDE8] mb-1">
                     Medical Condition / Notes (Optional)
                   </label>
                   <textarea
+                    id="medical-notes"
                     rows={3}
+                    maxLength={10000}
                     value={inquiryForm.medicalNotes}
                     onChange={(e) =>
                       setInquiryForm({ ...inquiryForm, medicalNotes: e.target.value })
@@ -1069,21 +1103,24 @@ export const HealthPage: React.FC<HealthPageProps> = ({
                     className="w-full px-3.5 py-2.5 rounded-xl border border-[#D9DDE8] dark:border-[#252B5C] bg-[#F8F9FC] dark:bg-[#151A46] text-xs text-[#171A2B] dark:text-white focus:outline-none focus:border-[#FF7817]"
                   />
                 </div>
-
-                <div className="pt-2 flex items-center justify-end gap-3">
+                </fieldset>
+                {inquiryError && <p role="alert" className="text-sm text-rose-700 dark:text-rose-300">{inquiryError}</p>}
+                <div className="pt-2 flex flex-wrap items-center justify-end gap-3">
                   <button
                     type="button"
-                    onClick={() => setIsInquiryModalOpen(false)}
+                    onClick={closeInquiry}
+                    disabled={inquirySubmitting}
                     className="px-4 py-2.5 text-xs font-bold text-[#5F667A] dark:text-[#BAC3DC] hover:text-[#171A2B] cursor-pointer"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
-                    className="inline-flex items-center gap-2 px-6 py-2.5 text-xs font-bold text-white bg-[#FF7817] hover:bg-[#E66606] rounded-xl transition-all shadow-md cursor-pointer"
+                    disabled={inquirySubmitting}
+                    className="inline-flex items-center gap-2 px-6 py-2.5 text-xs font-bold text-white bg-[#FF7817] hover:bg-[#E66606] rounded-xl transition-all shadow-md cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                   >
                     <Send className="w-3.5 h-3.5" />
-                    <span>Submit Medical Evaluation Request</span>
+                    <span>{inquirySubmitting ? 'Submitting...' : 'Submit Medical Evaluation Request'}</span>
                   </button>
                 </div>
               </form>

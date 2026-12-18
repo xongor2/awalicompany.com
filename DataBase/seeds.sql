@@ -38,7 +38,7 @@ INSERT IGNORE INTO blog_categories (name) VALUES
 
 INSERT IGNORE INTO roles (id, name, description, type, page_access) VALUES
   ('role-admin', 'Admin', 'Full access to every management page and configuration area.', 'System',
-   '["dashboard","health","education","properties","services","partners","payments","settings","blogs","users","roles","profile","shopping-billing","payment-api"]'),
+   '["dashboard","health","health-record","education","properties","services","partners","payments","settings","blogs","users","roles","profile","shopping-billing","payment-api"]'),
   ('role-agent', 'Agent', 'Operational access for property, service, partner, and content work.', 'System',
    '["dashboard","properties","services","partners","blogs","profile"]'),
   ('role-agency', 'Partner', 'Partner account access for services and profile management.', 'System',
