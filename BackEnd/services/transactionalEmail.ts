@@ -23,6 +23,7 @@ export async function sendTransactionalEmail(message: {
   subject: string;
   text: string;
   messageId?: string;
+  attachments?: { filename: string; content: Buffer; contentType: string }[];
 }): Promise<boolean> {
   const settings = smtpSettings();
   if (!settings) {
@@ -51,6 +52,7 @@ export async function sendTransactionalEmail(message: {
     subject: message.subject,
     text: message.text,
     messageId: message.messageId,
+    attachments: message.attachments,
   });
   return true;
 }

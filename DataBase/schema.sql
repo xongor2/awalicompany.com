@@ -547,6 +547,7 @@ CREATE TABLE IF NOT EXISTS shopping_orders (
   checkout_details JSON NULL,
   status ENUM('Pending', 'Completed', 'Cancelled') NOT NULL DEFAULT 'Pending',
   payment_status ENUM('Paid', 'Pending', 'Rejected') NULL,
+  paid_at DATETIME(3) NULL,
   total DECIMAL(12, 2) UNSIGNED NOT NULL DEFAULT 0,
   created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   CONSTRAINT fk_shopping_order_creator FOREIGN KEY (created_by_user_id) REFERENCES users (id) ON DELETE SET NULL,
@@ -577,9 +578,17 @@ PREPARE shopping_payment_status_statement FROM @shopping_payment_status_sql;
 EXECUTE shopping_payment_status_statement;
 DEALLOCATE PREPARE shopping_payment_status_statement;
 
+SET @shopping_paid_at_sql = IF(EXISTS(
+  SELECT 1 FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'shopping_orders' AND COLUMN_NAME = 'paid_at'
+), 'SELECT 1', 'ALTER TABLE shopping_orders ADD COLUMN paid_at DATETIME(3) NULL');
+PREPARE shopping_paid_at_statement FROM @shopping_paid_at_sql;
+EXECUTE shopping_paid_at_statement;
+DEALLOCATE PREPARE shopping_paid_at_statement;
+
 CREATE TABLE IF NOT EXISTS shopping_order_emails (
   order_id VARCHAR(64) NOT NULL,
-  order_status ENUM('Pending', 'Completed') NOT NULL,
+  order_status ENUM('Pending', 'Completed', 'Paid') NOT NULL,
   available_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   sent_at DATETIME(3) NULL,
   failed_attempts TINYINT UNSIGNED NOT NULL DEFAULT 0,
@@ -588,6 +597,15 @@ CREATE TABLE IF NOT EXISTS shopping_order_emails (
   INDEX idx_shopping_order_emails_available (sent_at, available_at),
   CONSTRAINT fk_shopping_order_email_order FOREIGN KEY (order_id) REFERENCES shopping_orders (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+SET @shopping_receipt_email_sql = IF(EXISTS(
+  SELECT 1 FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'shopping_order_emails' AND COLUMN_NAME = 'order_status'
+    AND COLUMN_TYPE = 'enum(''Pending'',''Completed'',''Paid'')'
+), 'SELECT 1', 'ALTER TABLE shopping_order_emails MODIFY COLUMN order_status ENUM(''Pending'', ''Completed'', ''Paid'') NOT NULL');
+PREPARE shopping_receipt_email_statement FROM @shopping_receipt_email_sql;
+EXECUTE shopping_receipt_email_statement;
+DEALLOCATE PREPARE shopping_receipt_email_statement;
 
 CREATE TABLE IF NOT EXISTS shopping_order_items (
   order_id VARCHAR(64) NOT NULL,

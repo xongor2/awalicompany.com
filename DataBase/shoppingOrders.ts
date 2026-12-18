@@ -1,4 +1,4 @@
-import type { PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
+import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
 import { getMySQLPool, query } from './mysql.ts';
 import type { ShopCheckoutDetails, ShoppingBillingTransaction, ShoppingOrder, ShoppingOrderDetails, ShoppingOrderInput, ShoppingOrdersData, ShoppingOrderStatus, ShoppingPaymentStatus } from './models.ts';
 
@@ -9,6 +9,7 @@ interface OrderRow extends RowDataPacket {
   customer_email: string | null;
   checkout_details: ShopCheckoutDetails | string | null;
   status: ShoppingOrderStatus;
+  payment_status: ShoppingPaymentStatus | null;
   total: string;
   created_at: Date;
 }
@@ -92,8 +93,22 @@ export const shoppingOrders = {
   },
 
   async recordPaymentStatus(id: string, status: ShoppingPaymentStatus): Promise<boolean> {
-    const result = await query<ResultSetHeader>('UPDATE shopping_orders SET payment_status = ? WHERE id = ?', [status, id]);
-    return result.affectedRows > 0;
+    return transaction(async connection => {
+      const [[order]] = await connection.execute<OrderRow[]>('SELECT * FROM shopping_orders WHERE id = ? FOR UPDATE', [id]);
+      if (!order) return false;
+      if (order.payment_status === status) return true;
+
+      if (status === 'Paid') {
+        await connection.execute('UPDATE shopping_orders SET payment_status = ?, paid_at = COALESCE(paid_at, NOW(3)) WHERE id = ?', [status, id]);
+        if (order.customer_email) {
+          await connection.execute(`INSERT INTO shopping_order_emails (order_id, order_status) VALUES (?, 'Paid')
+            ON DUPLICATE KEY UPDATE order_id = order_id`, [id]);
+        }
+      } else {
+        await connection.execute('UPDATE shopping_orders SET payment_status = ? WHERE id = ?', [status, id]);
+      }
+      return true;
+    });
   },
 
   async listForCustomer(userId: string, email: string): Promise<ShoppingOrder[]> {
