@@ -631,3 +631,16 @@ CREATE TABLE IF NOT EXISTS shopping_order_notifications (
   CONSTRAINT fk_shopping_notice_order FOREIGN KEY (order_id) REFERENCES shopping_orders (id) ON DELETE CASCADE,
   CONSTRAINT fk_shopping_notice_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS payment_gateways (
+  business_id VARCHAR(64) NOT NULL,
+  provider ENUM('hormuud') NOT NULL,
+  merchant_uid VARCHAR(15) NOT NULL,
+  api_user_id VARCHAR(15) NOT NULL,
+  encrypted_api_key VARCHAR(512) NOT NULL,
+  api_key_tail VARCHAR(4) NOT NULL,
+  is_live BOOLEAN NOT NULL DEFAULT TRUE,
+  verified_at DATETIME(3) NULL,
+  updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (business_id, provider)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

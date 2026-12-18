@@ -32,6 +32,7 @@ import { RolesPage } from './pages/roles/RolesPage';
 import { HealthPage } from './pages/health/HealthPage';
 import { EducationPage } from './pages/education/EducationPage';
 import { SettingsPage } from './pages/settings/SettingsPage';
+import { PaymentApiPage } from './pages/settings/PaymentApiPage';
 import { QuickPopupPage } from './pages/settings/QuickPopupPage';
 import { Property, User } from './types';
 import { BrandLogo } from './components/common/BrandLogo';
@@ -40,6 +41,7 @@ import { canAccessSection, firstAccessibleSection } from './utils/pageAccess';
 
 const dashboardRoutes = [
   ...shoppingSections,
+  { id: 'payment-api', path: '/payment' },
   { id: 'partners', path: '/dashboard/partners' },
   { id: 'payments', path: '/dashboard/partners/payments' },
   { id: 'customers', path: '/dashboard/partners/customers' },
@@ -65,7 +67,7 @@ const MainApplication: React.FC = () => {
   const [selectedProperty, setSelectedProperty] = useState<Property | null>(null);
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
   const [globalSearchTerm, setGlobalSearchTerm] = useState('');
-  const pageAccess = user?.pageAccess ?? [];
+  const pageAccess = user?.pageAccess.filter(page => page !== 'payment-api' || (user.role === 'Admin' && user.status === 'Active')) ?? [];
   const requestedSection = dashboardRoute?.id ?? activeSection;
   const currentSection = canAccessSection(pageAccess, requestedSection)
     ? requestedSection
@@ -92,8 +94,8 @@ const MainApplication: React.FC = () => {
       const { search, hash } = window.location;
       window.history.replaceState(window.history.state, '', `${dashboardRoute.path}${search}${hash}`);
     }
-    if (dashboardRoute && user && !canAccessSection(user.pageAccess, dashboardRoute.id)) {
-      const section = firstAccessibleSection(user.pageAccess);
+    if (dashboardRoute && user && !canAccessSection(pageAccess, dashboardRoute.id)) {
+      const section = firstAccessibleSection(pageAccess);
       const fallbackRoute = dashboardRoutes.find(page => page.id === section);
       window.history.replaceState({ viewMode: 'dashboard', section }, '', fallbackRoute?.path ?? '/');
       setDashboardRoute(fallbackRoute);
@@ -342,6 +344,7 @@ const MainApplication: React.FC = () => {
       {currentSection === 'invoices' && <InvoicesPage />}
 
       {currentSection === 'settings' && <SettingsPage />}
+      {currentSection === 'payment-api' && user?.role === 'Admin' && <PaymentApiPage />}
 
       {currentSection === 'quick-popup' && <QuickPopupPage />}
 

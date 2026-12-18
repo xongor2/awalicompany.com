@@ -153,7 +153,7 @@ export const RolesPage: React.FC = () => {
                       </span>
                     </td>
                     <td className="px-4 py-4 font-semibold text-[#171A2B] dark:text-[#D9DDE8]">
-                      {ROLE_PAGES.filter(page => canAccessSection(role.pageAccess, page.id)).length} of {ROLE_PAGES.length} pages
+                      {ROLE_PAGES.filter(page => (page.id !== 'payment-api' || role.name === 'Admin') && canAccessSection(role.pageAccess, page.id)).length} of {ROLE_PAGES.length} pages
                     </td>
                     <td className="px-4 py-4 font-semibold text-[#171A2B] dark:text-[#D9DDE8]">{role.userCount || 0}</td>
                     <td className="px-6 py-4 text-right">

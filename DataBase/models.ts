@@ -308,6 +308,42 @@ export interface ShoppingBillingTransaction {
   amount: number;
 }
 
+export type PaymentGateway =
+  | { connected: false; provider: 'hormuud' }
+  | {
+    connected: true;
+    provider: 'hormuud';
+    merchantUid: string;
+    apiUserId: string;
+    apiKeyTail: string;
+    isLive: boolean;
+    verifiedAt: string | null;
+    updatedAt: string;
+  };
+
+export interface PaymentGatewaySettings {
+  gateway: PaymentGateway;
+  ready: boolean;
+  endpoints: { live: string; sandbox: string };
+}
+
+export interface PaymentGatewayInput {
+  merchantUid: string;
+  apiUserId: string;
+  apiKey: string;
+  isLive: boolean;
+}
+
+export interface PaymentGatewayTestResult {
+  ok: boolean;
+  unknown: boolean;
+  state: string;
+  message: string;
+  transactionId: string | null;
+  referenceId: string;
+  gateway: PaymentGateway;
+}
+
 export interface ShoppingOrderInput {
   id: string;
   customerName: string;

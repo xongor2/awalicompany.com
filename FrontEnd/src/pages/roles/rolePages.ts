@@ -56,6 +56,7 @@ export const ROLE_PAGE_GROUPS: { name: string; pages: readonly RolePage[] }[] = 
       { id: 'users', label: 'Users', description: 'User account management', icon: Users },
       { id: 'roles', label: 'Roles', description: 'Roles and page permissions', icon: KeyRound },
       { id: 'profile', label: 'Profile', description: 'Personal account settings', icon: User },
+      { id: 'payment-api', label: 'API', description: 'Hormuud merchant connection (Admin only)', icon: KeyRound },
     ],
   },
 ];

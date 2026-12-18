@@ -34,3 +34,29 @@ To migrate the database directly using Node.js:
 npx tsx DataBase/migrate.ts --run
 ```
 The server also runs these idempotent migrations before it starts accepting traffic.
+
+## Hormuud merchant connection
+
+The API settings at `/payment` manage the AW Ali Company shop's Hormuud
+merchant connection (one shared company scope). Only active administrators
+with the `payment-api` page permission may access it.
+
+Set `PAYMENTS_SECRET` as a server environment variable in Hostinger. For local
+development, it can also be set in `BackEnd/.env`. Use a securely generated
+32-byte key encoded as 64 hexadecimal characters or Base64 and retain it across
+deployments. An existing key must be preserved to decrypt saved credentials.
+The merchant enters the three credentials through Settings → API.
+
+The purchase test uses the saved mode and the official
+[WaafiPay purchase API](https://docs.waafipay.com/purchase-api).
+It does not create a shopping order or any billing record.
+
+To run the integration test, point the DB environment variables at a fresh,
+disposable MySQL database on `127.0.0.1` named `awali_gateway_test` (or
+`awali_gateway_test_<suffix>`), then run:
+
+```bash
+node --import tsx --test BackEnd/tests/paymentGateway.test.ts
+```
+
+The test substitutes mock provider responses and never sends real charges.

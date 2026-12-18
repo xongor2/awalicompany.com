@@ -2,6 +2,7 @@ import { User, Property, PropertyLocationCategory, PropertyLocationKind, Service
 import { SAMPLE_AGENCIES } from '../data/sampleAgencies';
 import type { PublicShopCatalog, ShoppingCatalog, ShoppingProduct, ShoppingProductCategory, ShoppingProductInput } from '../../../DataBase/models.ts';
 import type { ShopCheckoutInput, ShoppingBillingTransaction, ShoppingOrder, ShoppingOrderDetails, ShoppingOrderInput, ShoppingOrderNotifications, ShoppingOrdersData, ShoppingOrderStatus, ShoppingPaymentStatus } from '../../../DataBase/models.ts';
+import type { PaymentGateway, PaymentGatewayInput, PaymentGatewaySettings, PaymentGatewayTestResult } from '../../../DataBase/models.ts';
 
 const API_BASE = '/api';
 type CustomerPayload = Omit<Customer, 'id' | 'createdAt' | 'updatedAt' | 'createdByUserId' | 'createdByName' | 'createdByEmail'>;
@@ -27,6 +28,25 @@ async function handleResponse<T>(res: Response): Promise<T> {
 }
 
 export const api = {
+  async getPaymentGateway(signal?: AbortSignal): Promise<PaymentGatewaySettings> {
+    return handleResponse(await fetch(`${API_BASE}/payment-gateway`, { headers: getAuthHeaders(), signal }));
+  },
+
+  async savePaymentGateway(input: PaymentGatewayInput): Promise<{ gateway: PaymentGateway; message: string }> {
+    return handleResponse(await fetch(`${API_BASE}/payment-gateway`, {
+      method: 'PUT', headers: getAuthHeaders(), body: JSON.stringify(input),
+    }));
+  },
+
+  async disconnectPaymentGateway(): Promise<{ gateway: PaymentGateway; message: string }> {
+    return handleResponse(await fetch(`${API_BASE}/payment-gateway`, { method: 'DELETE', headers: getAuthHeaders() }));
+  },
+
+  async testPaymentGateway(accountNo: string, amount: number, expectedIsLive: boolean): Promise<PaymentGatewayTestResult> {
+    return handleResponse(await fetch(`${API_BASE}/payment-gateway/test`, {
+      method: 'POST', headers: getAuthHeaders(), body: JSON.stringify({ accountNo, amount, expectedIsLive }),
+    }));
+  },
   async getOrderNotifications(signal?: AbortSignal): Promise<ShoppingOrderNotifications> {
     const res = await fetch(`${API_BASE}/shopping/notifications`, { headers: getAuthHeaders(), signal });
     return handleResponse(res);
