@@ -1111,6 +1111,12 @@ export async function initializeDatabase():Promise<void>{
       AND JSON_CONTAINS(page_access, JSON_QUOTE('payment-api')) = 0
       AND NOT EXISTS (SELECT 1 FROM app_migrations WHERE migration_key = 'payment-api-page-access-v1')`);
   await query("INSERT IGNORE INTO app_migrations (migration_key) VALUES ('payment-api-page-access-v1')");
+  await query(`UPDATE roles
+    SET page_access = JSON_ARRAY_APPEND(page_access, '$', 'health-record')
+    WHERE name = 'Admin' AND type = 'System'
+      AND JSON_CONTAINS(page_access, JSON_QUOTE('health-record')) = 0
+      AND NOT EXISTS (SELECT 1 FROM app_migrations WHERE migration_key = 'health-record-page-access-v1')`);
+  await query("INSERT IGNORE INTO app_migrations (migration_key) VALUES ('health-record-page-access-v1')");
   await ensureConfiguredAdmin();
   await query('DELETE FROM sessions WHERE expires_at <= NOW()');
   console.log('[DataBase] MySQL schema and production data are ready.');

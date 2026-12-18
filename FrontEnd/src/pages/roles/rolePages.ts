@@ -1,4 +1,4 @@
-import { BadgePercent, Building2, ContactRound, CreditCard, Globe2, GraduationCap, Handshake, HeartPulse, KeyRound, LayoutDashboard, MapPin, Megaphone, Newspaper, ReceiptText, ScrollText, Settings, ShieldCheck, User, Users, type LucideIcon } from 'lucide-react';
+import { BadgePercent, Building2, ClipboardList, ContactRound, CreditCard, Globe2, GraduationCap, Handshake, HeartPulse, KeyRound, LayoutDashboard, MapPin, Megaphone, Newspaper, ReceiptText, ScrollText, Settings, ShieldCheck, User, Users, type LucideIcon } from 'lucide-react';
 import type { NavSection } from '../../components/layout/Sidebar';
 import { shoppingBilling, shoppingChildren, shoppingHome } from '../shopping/shoppingSections';
 
@@ -15,10 +15,16 @@ export const ROLE_PAGE_GROUPS: { name: string; pages: readonly RolePage[] }[] = 
     name: 'Main Pages',
     pages: [
       { id: 'dashboard', label: 'Dashboard', description: 'Overview and reporting', icon: LayoutDashboard },
-      { id: 'health', label: 'Health', description: 'Health services and records', icon: HeartPulse },
       { id: 'education', label: 'Education', description: 'Education programs and student records', icon: GraduationCap },
       { id: 'services', label: 'Consulting', description: 'Consulting service management', icon: Handshake },
       { id: 'quotations', label: 'Quotations', description: 'Customer quotation management', icon: ScrollText },
+    ],
+  },
+  {
+    name: 'Health',
+    pages: [
+      { id: 'health', label: 'Health', description: 'Clinical specialty management', icon: HeartPulse },
+      { id: 'health-record', label: 'Health Record', description: 'Submitted medical consultation requests', icon: ClipboardList },
     ],
   },
   {

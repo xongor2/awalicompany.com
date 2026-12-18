@@ -10,6 +10,7 @@ const SECTION_PERMISSION: Partial<Record<NavSection, string>> = {
 const PAGE_ORDER: NavSection[] = [
   'dashboard',
   'health',
+  'health-record',
   'education',
   'properties',
   'services',
