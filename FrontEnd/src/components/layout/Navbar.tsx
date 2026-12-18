@@ -66,15 +66,16 @@ export const Navbar: React.FC<NavbarProps> = ({
     'quick-popup': 'Quick Pop Up',
     users: 'Users',
     roles: 'Roles',
+    'payment-api': 'API',
     profile: 'User Profile'
   };
   const shoppingTitle = shoppingSections.find(page => page.id === currentSection)?.label;
   const sectionTitle = shoppingTitle ?? sectionTitles[currentSection as keyof typeof sectionTitles];
 
   return (
-    <header className="dashboard-header sticky top-0 z-20 bg-white dark:bg-[#0B1030] px-4 md:px-8 flex items-center justify-between transition-colors">
+    <header className={`dashboard-header sticky top-0 z-20 bg-white dark:bg-[#0B1030] ${currentSection === 'payment-api' ? 'px-2 sm:px-4' : 'px-4'} md:px-8 flex items-center justify-between transition-colors`}>
       {/* Left: Mobile trigger & Breadcrumb */}
-      <div className="flex items-center gap-3 md:gap-4">
+      <div className={`flex items-center ${currentSection === 'payment-api' ? 'gap-1 sm:gap-3' : 'gap-3'} md:gap-4`}>
         <button
           onClick={onMenuClick}
           className="md:hidden p-2 rounded-lg text-[#5F667A] hover:text-[#171A2B] hover:bg-[#EEF0F5] dark:text-[#D9DDE8] dark:hover:text-white dark:hover:bg-[#252B5C] transition-colors"
@@ -87,10 +88,11 @@ export const Navbar: React.FC<NavbarProps> = ({
           <span className="font-heading text-base md:text-lg font-bold text-[#171A2B] dark:text-white">
             {sectionTitle}
           </span>
-          <div className="flex items-center gap-1.5 text-xs text-[#8A90A2]">
+          <div className={`${currentSection === 'payment-api' ? 'hidden sm:flex' : 'flex'} items-center gap-1.5 text-xs text-[#8A90A2]`}>
             <span>Home</span>
             <span>&gt;</span>
             {user?.role !== 'Customer' && shoppingTitle && currentSection !== 'shopping' && <><span>Shopping</span><span>&gt;</span></>}
+            {currentSection === 'payment-api' && <><span>Settings</span><span>&gt;</span></>}
             <span className="capitalize">{sectionTitle}</span>
           </div>
         </div>
@@ -107,7 +109,7 @@ export const Navbar: React.FC<NavbarProps> = ({
       </div>}
 
       {/* Right: Theme Toggle, Notifications, Profile Dropdown */}
-      <div className="flex items-center gap-2 sm:gap-3">
+      <div className={`flex items-center ${currentSection === 'payment-api' ? 'gap-1' : 'gap-2'} sm:gap-3`}>
         {/* Language Translator Dropdown */}
         <div className="relative" ref={languageRef}>
           <button

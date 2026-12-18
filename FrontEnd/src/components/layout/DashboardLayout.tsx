@@ -54,7 +54,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
         />
 
         {/* Content Container */}
-        <main className="flex-1 p-4 md:p-6 lg:p-8 max-w-[1600px] w-full mx-auto">
+        <main className={`flex-1 p-4 md:p-6 lg:p-8 max-w-[1600px] w-full mx-auto ${currentSection === 'payment-api' ? 'bg-[repeating-linear-gradient(135deg,transparent_0px,transparent_31px,rgba(140,153,181,0.06)_32px,transparent_33px)]' : ''}`}>
           {children}
         </main>
       </div>

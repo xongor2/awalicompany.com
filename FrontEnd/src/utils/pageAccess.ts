@@ -26,6 +26,7 @@ const PAGE_ORDER: NavSection[] = [
   'users',
   'roles',
   'profile',
+  'payment-api',
 ];
 
 export const canAccessSection = (pageAccess: readonly string[], section: NavSection): boolean =>

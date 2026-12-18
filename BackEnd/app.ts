@@ -16,6 +16,7 @@ import { quotationRouter } from './routes/quotationRoutes.ts';
 import { customerRouter } from './routes/customerRoutes.ts';
 import { commissionRouter } from './routes/commissionRoutes.ts';
 import { paymentRouter } from './routes/paymentRoutes.ts';
+import { paymentGatewayRouter } from './routes/paymentGatewayRoutes.ts';
 import { publicShopRouter, shoppingProductRouter } from './routes/shoppingProductRoutes.ts';
 import { shopCheckoutRouter, shoppingOrderActivityRouter, shoppingOrderRouter } from './routes/shoppingOrderRoutes.ts';
 import { testMySQLConnection } from '../DataBase/mysql.ts';
@@ -75,6 +76,7 @@ export function createExpressApp() {
   app.use('/api/customers', customerRouter);
   app.use('/api/commissions', commissionRouter);
   app.use('/api/payments', paymentRouter);
+  app.use('/api/payment-gateway', paymentGatewayRouter);
   app.use('/api/shop/checkout', shopCheckoutRouter);
   app.use('/api/shop', publicShopRouter);
   app.use('/api/shopping/products', shoppingProductRouter);
@@ -88,7 +90,11 @@ export function createExpressApp() {
   app.use('/api/inquiries', inquiryRouter);
   app.use('/api/newsletter', inquiryRouter);
 
-  app.use((err: any, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+  app.use((err: any, req: express.Request, res: express.Response, _next: express.NextFunction) => {
+    if (req.path === '/api/payment-gateway' || req.path.startsWith('/api/payment-gateway/')) {
+      console.error('[Payment gateway] Request could not be completed.');
+      return res.status(err?.type === 'entity.parse.failed' ? 400 : 500).json({ error: 'Codsiga lama dhamaystirin.' });
+    }
     console.error('[API]', err);
     res.status(500).json({ error: 'The server could not complete this request.' });
   });
