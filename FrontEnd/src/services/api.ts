@@ -4,6 +4,7 @@ import type { PublicShopCatalog, ShoppingCatalog, ShoppingProduct, ShoppingProdu
 import type { ShopCheckoutInput, ShoppingBillingTransaction, ShoppingOrder, ShoppingOrderDetails, ShoppingOrderInput, ShoppingOrderNotifications, ShoppingOrdersData, ShoppingOrderStatus, ShoppingPaymentStatus } from '../../../DataBase/models.ts';
 import type { PaymentGateway, PaymentGatewayInput, PaymentGatewaySettings, PaymentGatewayTestResult } from '../../../DataBase/models.ts';
 import type { HealthRecord, HealthRecordInput } from '../../../DataBase/models.ts';
+import type { ConsultingRecord, ConsultingRecordInput } from '../../../DataBase/models.ts';
 
 const API_BASE = '/api';
 type CustomerPayload = Omit<Customer, 'id' | 'createdAt' | 'updatedAt' | 'createdByUserId' | 'createdByName' | 'createdByEmail'>;
@@ -29,6 +30,16 @@ async function handleResponse<T>(res: Response): Promise<T> {
 }
 
 export const api = {
+  async submitConsultingRecord(record: ConsultingRecordInput): Promise<{ message: string }> {
+    return handleResponse(await fetch(`${API_BASE}/consulting-records`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(record),
+    }));
+  },
+
+  async getConsultingRecords(signal?: AbortSignal): Promise<ConsultingRecord[]> {
+    return handleResponse(await fetch(`${API_BASE}/consulting-records`, { headers: getAuthHeaders(), signal }));
+  },
+
   async submitHealthRecord(record: HealthRecordInput): Promise<{ message: string }> {
     return handleResponse(await fetch(`${API_BASE}/health-records`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(record),

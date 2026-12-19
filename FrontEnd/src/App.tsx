@@ -8,11 +8,13 @@ import { SignUpPage } from './pages/auth/SignUpPage';
 import { DashboardLayout } from './components/layout/DashboardLayout';
 import { NavSection } from './components/layout/Sidebar';
 import { DashboardPage } from './pages/dashboard/DashboardPage';
+import { InvitationPage } from './pages/dashboard/InvitationPage';
 import { CustomerDashboardPage } from './pages/dashboard/CustomerDashboardPage';
 import { PropertiesListPage } from './pages/properties/PropertiesListPage';
 import { LocationCategoriesPage } from './pages/properties/LocationCategoriesPage';
 import { PropertyFormPage } from './pages/properties/PropertyFormModal';
 import { ServicesListPage } from './pages/services/ServicesListPage';
+import { ConsultingRecordPage } from './pages/services/ConsultingRecordPage';
 import { ShoppingPage } from './pages/shopping/ShoppingPage';
 import { BillingPage } from './pages/shopping/BillingPage';
 import { ProductsPage } from './pages/shopping/ProductsPage';
@@ -42,7 +44,10 @@ import { canAccessSection, firstAccessibleSection } from './utils/pageAccess';
 
 const dashboardRoutes = [
   ...shoppingSections,
+  { id: 'quotations', path: '/dashboard/quotations' },
+  { id: 'invitation', path: '/dashboard/invitation' },
   { id: 'health-record', path: '/dashboard/health/records' },
+  { id: 'consulting-record', path: '/dashboard/consulting/records' },
   { id: 'payment-api', path: '/payment' },
   { id: 'partners', path: '/dashboard/partners' },
   { id: 'payments', path: '/dashboard/partners/payments' },
@@ -71,7 +76,7 @@ const MainApplication: React.FC = () => {
   const [globalSearchTerm, setGlobalSearchTerm] = useState('');
   const pageAccess = user?.pageAccess.filter(page =>
     (page !== 'payment-api' || (user.role === 'Admin' && user.status === 'Active')) &&
-    (page !== 'health-record' || user.status === 'Active')) ?? [];
+    (!['health-record', 'consulting-record'].includes(page) || user.status === 'Active')) ?? [];
   const requestedSection = dashboardRoute?.id ?? activeSection;
   const currentSection = canAccessSection(pageAccess, requestedSection)
     ? requestedSection
@@ -327,6 +332,7 @@ const MainApplication: React.FC = () => {
           onCloseAddModal={() => setIsAddServiceModalOpen(false)}
         />
       )}
+      {currentSection === 'consulting-record' && <ConsultingRecordPage />}
 
       {currentSection === 'shopping-products' && <ProductsPage />}
       {currentSection === 'shopping-orders' && <OrdersPage />}
@@ -337,6 +343,7 @@ const MainApplication: React.FC = () => {
       )}
 
       {currentSection === 'quotations' && <QuotationsPage />}
+      {currentSection === 'invitation' && <InvitationPage />}
 
       {currentSection === 'partners' && <AgenciesAdminPage />}
 

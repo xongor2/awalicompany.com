@@ -20,6 +20,7 @@ import {
   ContactRound,
   ReceiptText,
   ScrollText,
+  MailPlus,
   BadgePercent,
   CreditCard,
   X
@@ -30,7 +31,7 @@ import { canAccessSection } from '../../utils/pageAccess';
 import { shoppingBilling, shoppingChildren, shoppingHome, shoppingSections } from '../../pages/shopping/shoppingSections';
 import type { ShoppingSection } from '../../pages/shopping/shoppingSections';
 
-export type NavSection = 'dashboard' | 'health' | 'health-record' | 'education' | 'properties' | 'property-form' | 'countries' | 'cities' | 'services' | ShoppingSection | 'quotations' | 'partners' | 'payments' | 'customers' | 'commissions' | 'invoices' | 'settings' | 'blogs' | 'quick-popup' | 'users' | 'roles' | 'profile' | 'payment-api';
+export type NavSection = 'dashboard' | 'health' | 'health-record' | 'education' | 'properties' | 'property-form' | 'countries' | 'cities' | 'services' | 'consulting-record' | ShoppingSection | 'quotations' | 'invitation' | 'partners' | 'payments' | 'customers' | 'commissions' | 'invoices' | 'settings' | 'blogs' | 'quick-popup' | 'users' | 'roles' | 'profile' | 'payment-api';
 
 interface SidebarProps {
   currentSection: NavSection;
@@ -47,13 +48,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
 }) => {
   const { user, logout } = useAuth();
   const isCustomer = user?.role === 'Customer';
+  const isDashboardSection = currentSection === 'dashboard' || currentSection === 'quotations' || currentSection === 'invitation';
   const isHealthSection = currentSection === 'health' || currentSection === 'health-record';
+  const isConsultingSection = currentSection === 'services' || currentSection === 'consulting-record';
   const isPropertySection = currentSection === 'properties' || currentSection === 'property-form' || currentSection === 'countries' || currentSection === 'cities';
   const isShoppingSection = shoppingSections.some(section => section.id === currentSection);
   const isPartnersSection = currentSection === 'partners' || currentSection === 'payments' || currentSection === 'customers' || currentSection === 'commissions' || currentSection === 'invoices';
   const isSettingsSection = currentSection === 'settings' || currentSection === 'blogs' || currentSection === 'quick-popup' || currentSection === 'users' || currentSection === 'roles' || currentSection === 'profile' || currentSection === 'payment-api';
-  const [expandedSection, setExpandedSection] = useState<'health' | 'properties' | 'shopping' | 'partners' | 'settings' | null>(() => {
+  const [expandedSection, setExpandedSection] = useState<'dashboard' | 'health' | 'services' | 'properties' | 'shopping' | 'partners' | 'settings' | null>(() => {
+    if (isDashboardSection) return 'dashboard';
     if (isHealthSection) return 'health';
+    if (isConsultingSection) return 'services';
     if (isPropertySection) return 'properties';
     if (isShoppingSection) return 'shopping';
     if (isPartnersSection) return 'partners';
@@ -65,11 +70,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const pageAccess = user?.pageAccess ?? [];
   const canAccess = (section: NavSection) =>
     (section !== 'payment-api' || (user?.role === 'Admin' && user.status === 'Active')) &&
-    (section !== 'health-record' || user?.status === 'Active') && canAccessSection(pageAccess, section);
+    (!['health-record', 'consulting-record'].includes(section) || user?.status === 'Active') && canAccessSection(pageAccess, section);
 
   useEffect(() => {
-    if (isHealthSection) {
+    if (isDashboardSection) {
+      setExpandedSection('dashboard');
+    } else if (isHealthSection) {
       setExpandedSection('health');
+    } else if (isConsultingSection) {
+      setExpandedSection('services');
     } else if (isPropertySection) {
       setExpandedSection('properties');
     } else if (isShoppingSection) {
@@ -81,10 +90,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
     } else {
       setExpandedSection(null);
     }
-  }, [isHealthSection, isPropertySection, isShoppingSection, isPartnersSection, isSettingsSection]);
+  }, [isDashboardSection, isHealthSection, isConsultingSection, isPropertySection, isShoppingSection, isPartnersSection, isSettingsSection]);
+
+  const dashboardChildren = [
+    { id: 'quotations' as NavSection, label: 'Quotations', icon: ScrollText },
+    { id: 'invitation' as NavSection, label: 'Invitation', icon: MailPlus },
+  ].filter(child => canAccess(child.id));
 
   const healthChildren = [
     { id: 'health-record' as NavSection, label: 'Health Record', icon: ClipboardList },
+  ].filter(child => canAccess(child.id));
+  const consultingChildren = [
+    { id: 'consulting-record' as NavSection, label: 'Consulting Record', icon: ClipboardList },
   ].filter(child => canAccess(child.id));
 
   const visibleShoppingChildren = [...shoppingChildren, shoppingBilling].filter(child => canAccess(child.id));
@@ -117,13 +134,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
     { id: 'properties' as NavSection, label: 'Properties', icon: Building2 },
     { id: 'services' as NavSection, label: 'Consulting', icon: Handshake },
     shoppingHome,
-    { id: 'quotations' as NavSection, label: 'Quotations', icon: ScrollText },
     { id: 'partners' as NavSection, label: 'Partners', icon: ShieldCheck },
     { id: 'settings' as NavSection, label: 'Settings', icon: Settings },
   ];
 
   const visibleNavItems = navItems.filter(item => {
+    if (item.id === 'dashboard') return canAccess('dashboard') || dashboardChildren.length > 0;
     if (item.id === 'health') return canAccess('health') || healthChildren.length > 0;
+    if (item.id === 'services') return canAccess('services') || consultingChildren.length > 0;
     if (item.id === 'shopping') return canAccess('shopping') || visibleShoppingChildren.length > 0;
     if (item.id === 'partners') return canAccess('partners') || partnerChildren.length > 0;
     if (item.id === 'settings') return canAccess('settings') || settingsChildren.length > 0;
@@ -133,7 +151,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const customerNavItems = navItems.flatMap(item => {
     const parent = canAccess(item.id) ? [item] : [];
     switch (item.id) {
+      case 'dashboard': return [...parent, ...dashboardChildren];
       case 'health': return [...parent, ...healthChildren];
+      case 'services': return [...parent, ...consultingChildren];
       case 'properties': return [...parent, ...propertyChildren.filter(child => canAccess(child.id))];
       case 'shopping': return [...parent, ...visibleShoppingChildren];
       case 'partners': return [...parent, ...partnerChildren];
@@ -167,8 +187,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
           const Icon = item.icon;
           const isPropertiesItem = !isCustomer && item.id === 'properties';
           const isSettingsItem = !isCustomer && item.id === 'settings';
-          const group = isCustomer ? null : item.id === 'health'
+          const group = isCustomer ? null : item.id === 'dashboard'
+            ? { id: item.id, active: isDashboardSection, children: dashboardChildren, label: 'Dashboard' }
+            : item.id === 'health'
             ? { id: item.id, active: isHealthSection, children: healthChildren, label: 'Health' }
+            : item.id === 'services'
+            ? { id: item.id, active: isConsultingSection, children: consultingChildren, label: 'Consulting' }
             : item.id === 'shopping'
             ? { id: item.id, active: isShoppingSection, children: visibleShoppingChildren, label: 'Shopping' }
             : item.id === 'partners'

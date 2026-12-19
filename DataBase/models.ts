@@ -292,6 +292,20 @@ export interface HealthRecordInput {
 export interface HealthRecord extends HealthRecordInput {
   createdAt: string;
 }
+
+export interface ConsultingRecordInput {
+  id: string;
+  serviceId: string;
+  fullName: string;
+  phone: string;
+  email: string;
+  notes: string;
+}
+
+export interface ConsultingRecord extends ConsultingRecordInput {
+  serviceName: string;
+  createdAt: string;
+}
 export interface ShoppingProductCategory {
   id: string;
   name: string;

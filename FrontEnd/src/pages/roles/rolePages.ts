@@ -1,4 +1,4 @@
-import { BadgePercent, Building2, ClipboardList, ContactRound, CreditCard, Globe2, GraduationCap, Handshake, HeartPulse, KeyRound, LayoutDashboard, MapPin, Megaphone, Newspaper, ReceiptText, ScrollText, Settings, ShieldCheck, User, Users, type LucideIcon } from 'lucide-react';
+import { BadgePercent, Building2, ClipboardList, ContactRound, CreditCard, Globe2, GraduationCap, Handshake, HeartPulse, KeyRound, LayoutDashboard, MailPlus, MapPin, Megaphone, Newspaper, ReceiptText, ScrollText, Settings, ShieldCheck, User, Users, type LucideIcon } from 'lucide-react';
 import type { NavSection } from '../../components/layout/Sidebar';
 import { shoppingBilling, shoppingChildren, shoppingHome } from '../shopping/shoppingSections';
 
@@ -12,12 +12,17 @@ interface RolePage {
 
 export const ROLE_PAGE_GROUPS: { name: string; pages: readonly RolePage[] }[] = [
   {
-    name: 'Main Pages',
+    name: 'Dashboard',
     pages: [
       { id: 'dashboard', label: 'Dashboard', description: 'Overview and reporting', icon: LayoutDashboard },
-      { id: 'education', label: 'Education', description: 'Education programs and student records', icon: GraduationCap },
-      { id: 'services', label: 'Consulting', description: 'Consulting service management', icon: Handshake },
       { id: 'quotations', label: 'Quotations', description: 'Customer quotation management', icon: ScrollText },
+      { id: 'invitation', label: 'Invitation', description: 'Invitation page access', icon: MailPlus },
+    ],
+  },
+  {
+    name: 'Main Pages',
+    pages: [
+      { id: 'education', label: 'Education', description: 'Education programs and student records', icon: GraduationCap },
     ],
   },
   {
@@ -33,6 +38,13 @@ export const ROLE_PAGE_GROUPS: { name: string; pages: readonly RolePage[] }[] = 
       { id: 'properties', label: 'Properties', description: 'Property listings and details', icon: Building2 },
       { id: 'countries', label: 'Countries', description: 'Property countries', icon: Globe2, accessNote: 'Via Properties' },
       { id: 'cities', label: 'Cities', description: 'Property cities', icon: MapPin, accessNote: 'Via Properties' },
+    ],
+  },
+  {
+    name: 'Consulting',
+    pages: [
+      { id: 'services', label: 'Consulting', description: 'Consulting service management', icon: Handshake },
+      { id: 'consulting-record', label: 'Consulting Record', description: 'Submitted consulting requests', icon: ClipboardList },
     ],
   },
   {

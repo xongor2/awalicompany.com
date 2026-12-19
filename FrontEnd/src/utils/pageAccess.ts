@@ -9,13 +9,15 @@ const SECTION_PERMISSION: Partial<Record<NavSection, string>> = {
 
 const PAGE_ORDER: NavSection[] = [
   'dashboard',
+  'quotations',
+  'invitation',
   'health',
   'health-record',
   'education',
   'properties',
   'services',
+  'consulting-record',
   ...shoppingSections.map(page => page.id),
-  'quotations',
   'partners',
   'payments',
   'customers',
