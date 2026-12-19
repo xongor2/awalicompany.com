@@ -292,6 +292,24 @@ CREATE TABLE IF NOT EXISTS quotations (
   INDEX idx_quotations_date (quotation_date)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS invitations (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  letter_date DATE NOT NULL,
+  recipient_somali VARCHAR(240) NOT NULL,
+  recipient_english VARCHAR(240) NOT NULL,
+  guests JSON NOT NULL,
+  signed_by VARCHAR(150) NOT NULL,
+  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  deleted_at DATETIME(3) NULL,
+  INDEX idx_invitations_date (letter_date)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS invitation_branding (
+  id TINYINT UNSIGNED PRIMARY KEY,
+  signature MEDIUMBLOB NOT NULL,
+  stamp MEDIUMBLOB NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS quick_popups (
   id VARCHAR(64) PRIMARY KEY,
   name VARCHAR(180) NOT NULL,
