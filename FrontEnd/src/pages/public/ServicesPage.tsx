@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   Search,
   SlidersHorizontal,
@@ -175,6 +175,19 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({
   });
   const [isSubmittingInquiry, setIsSubmittingInquiry] = useState(false);
   const [inquirySuccess, setInquirySuccess] = useState(false);
+  const [inquiryError, setInquiryError] = useState('');
+  const submittingInquiry = useRef(false);
+  const pendingInquiry = useRef<{ id: string; payload: string } | null>(null);
+
+  useEffect(() => {
+    if (!inquirySuccess) return;
+    const timer = window.setTimeout(() => {
+      setInquirySuccess(false);
+      setIsInquiryModalOpen(false);
+      setActiveModalService(null);
+    }, 2500);
+    return () => window.clearTimeout(timer);
+  }, [inquirySuccess]);
 
   // Sync initialCategory if prop changes
   useEffect(() => {
@@ -285,26 +298,44 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({
     }
   };
 
-  const handleInquirySubmit = (e: React.FormEvent) => {
+  const handleInquirySubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!activeModalService || submittingInquiry.current) return;
+    submittingInquiry.current = true;
     setIsSubmittingInquiry(true);
-    setTimeout(() => {
-      setIsSubmittingInquiry(false);
+    setInquiryError('');
+    try {
+      if (activeModalService.category === 'Consulting') {
+        const request = { ...inquiryForm, serviceId: activeModalService.id };
+        const payload = JSON.stringify(request);
+        if (pendingInquiry.current?.payload !== payload) {
+          pendingInquiry.current = { id: crypto.randomUUID(), payload };
+        }
+        await api.submitConsultingRecord({ ...request, id: pendingInquiry.current.id });
+        pendingInquiry.current = null;
+      } else {
+        await new Promise(resolve => window.setTimeout(resolve, 600));
+      }
+      setInquiryForm({ fullName: '', phone: '', email: '', notes: '' });
       setInquirySuccess(true);
-      setTimeout(() => {
-        setIsInquirySuccessDismiss();
-      }, 2500);
-    }, 600);
+    } catch (error) {
+      setInquiryError(error instanceof Error ? error.message : 'Unable to submit your consultation request. Please try again.');
+    } finally {
+      submittingInquiry.current = false;
+      setIsSubmittingInquiry(false);
+    }
   };
 
-  const setIsInquirySuccessDismiss = () => {
+  const closeInquiry = () => {
+    if (submittingInquiry.current) return;
+    if (inquirySuccess) setActiveModalService(null);
     setInquirySuccess(false);
+    setInquiryError('');
     setIsInquiryModalOpen(false);
-    setActiveModalService(null);
-    setInquiryForm({ fullName: '', phone: '', email: '', notes: '' });
   };
 
   const openServiceInquiry = (service: Service) => {
+    setInquiryError('');
     setActiveModalService(service);
     setIsInquiryModalOpen(true);
   };
@@ -897,7 +928,7 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({
       {/* Modal 2: Inquiry / Booking Form Modal */}
       {isInquiryModalOpen && activeModalService && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs animate-in fade-in duration-200">
-          <div className="relative w-full max-w-lg bg-white dark:bg-[#111638] rounded-3xl border border-[#E2E6EF] dark:border-[#202754] shadow-2xl p-6 sm:p-8 space-y-6">
+          <div className="relative w-full max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto bg-white dark:bg-[#111638] rounded-3xl border border-[#E2E6EF] dark:border-[#202754] shadow-2xl p-6 sm:p-8 space-y-6" role="dialog" aria-modal="true" aria-labelledby="consultation-title">
             <div className="flex items-center justify-between border-b border-[#E2E6EF] dark:border-[#202754] pb-4">
               <div>
                 <span className="text-xs font-bold text-[#FF7817] uppercase tracking-wider block">
@@ -905,13 +936,15 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({
                     ? 'Education & Admissions Consultation'
                     : 'Corporate Advisory Consultation'}
                 </span>
-                <h3 className="font-heading text-lg font-bold text-[#151A46] dark:text-white">
+                <h3 id="consultation-title" className="font-heading text-lg font-bold text-[#151A46] dark:text-white">
                   {activeModalService.name}
                 </h3>
               </div>
               <button
                 type="button"
-                onClick={() => setIsInquiryModalOpen(false)}
+                onClick={closeInquiry}
+                disabled={isSubmittingInquiry}
+                aria-label="Close consultation request"
                 className="p-1.5 rounded-lg text-[#8A90A2] hover:text-[#171A2B] dark:hover:text-white"
               >
                 <X className="w-5 h-5" />
@@ -931,14 +964,17 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({
                 </p>
               </div>
             ) : (
-              <form onSubmit={handleInquirySubmit} className="space-y-4">
+              <form onSubmit={handleInquirySubmit} className="space-y-4" aria-busy={isSubmittingInquiry}>
+                <fieldset disabled={isSubmittingInquiry} className="space-y-4 min-w-0">
                 <div>
-                  <label className="block text-xs font-bold text-[#171A2B] dark:text-[#D9DDE8] mb-1">
+                  <label htmlFor="consultation-full-name" className="block text-xs font-bold text-[#171A2B] dark:text-[#D9DDE8] mb-1">
                     Your Full Name *
                   </label>
                   <input
+                    id="consultation-full-name"
                     type="text"
                     required
+                    maxLength={150}
                     value={inquiryForm.fullName}
                     onChange={(e) =>
                       setInquiryForm({ ...inquiryForm, fullName: e.target.value })
@@ -950,12 +986,14 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-bold text-[#171A2B] dark:text-[#D9DDE8] mb-1">
+                    <label htmlFor="consultation-phone" className="block text-xs font-bold text-[#171A2B] dark:text-[#D9DDE8] mb-1">
                       Phone Number *
                     </label>
                     <input
+                      id="consultation-phone"
                       type="tel"
                       required
+                      maxLength={50}
                       value={inquiryForm.phone}
                       onChange={(e) =>
                         setInquiryForm({ ...inquiryForm, phone: e.target.value })
@@ -966,11 +1004,13 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold text-[#171A2B] dark:text-[#D9DDE8] mb-1">
+                    <label htmlFor="consultation-email" className="block text-xs font-bold text-[#171A2B] dark:text-[#D9DDE8] mb-1">
                       Email Address
                     </label>
                     <input
+                      id="consultation-email"
                       type="email"
+                      maxLength={191}
                       value={inquiryForm.email}
                       onChange={(e) =>
                         setInquiryForm({ ...inquiryForm, email: e.target.value })
@@ -982,11 +1022,13 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-[#171A2B] dark:text-[#D9DDE8] mb-1">
+                  <label htmlFor="consultation-notes" className="block text-xs font-bold text-[#171A2B] dark:text-[#D9DDE8] mb-1">
                     Requirements or Specific Questions
                   </label>
                   <textarea
+                    id="consultation-notes"
                     rows={3}
+                    maxLength={10000}
                     value={inquiryForm.notes}
                     onChange={(e) =>
                       setInquiryForm({ ...inquiryForm, notes: e.target.value })
@@ -999,11 +1041,13 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({
                     className="w-full px-4 py-2.5 text-xs rounded-xl bg-[#F8F9FC] dark:bg-[#151A46] border border-[#D9DDE8] dark:border-[#252B5C] text-[#171A2B] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#FF7817] resize-none"
                   />
                 </div>
-
-                <div className="pt-2 flex items-center justify-end gap-3">
+                </fieldset>
+                {inquiryError && <p role="alert" className="text-sm text-rose-700 dark:text-rose-300">{inquiryError}</p>}
+                <div className="pt-2 flex flex-wrap items-center justify-end gap-3">
                   <button
                     type="button"
-                    onClick={() => setIsInquiryModalOpen(false)}
+                    onClick={closeInquiry}
+                    disabled={isSubmittingInquiry}
                     className="px-4 py-2 text-xs font-semibold text-[#5F667A] dark:text-[#AAB2CA] hover:text-[#171A2B] dark:hover:text-white cursor-pointer"
                   >
                     Cancel

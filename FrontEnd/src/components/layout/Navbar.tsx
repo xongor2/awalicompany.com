@@ -56,7 +56,9 @@ export const Navbar: React.FC<NavbarProps> = ({
     countries: 'Countries',
     cities: 'Cities',
     services: 'Consulting',
+    'consulting-record': 'Consulting Record',
     quotations: 'Quotations',
+    invitation: 'Invitation',
     partners: 'Partners',
     payments: 'Payments',
     customers: 'Customers',
@@ -95,6 +97,8 @@ export const Navbar: React.FC<NavbarProps> = ({
             {user?.role !== 'Customer' && shoppingTitle && currentSection !== 'shopping' && <><span>Shopping</span><span>&gt;</span></>}
             {currentSection === 'payment-api' && <><span>Settings</span><span>&gt;</span></>}
             {currentSection === 'health-record' && user?.role !== 'Customer' && <><span>Health</span><span>&gt;</span></>}
+            {currentSection === 'consulting-record' && user?.role !== 'Customer' && <><span>Consulting</span><span>&gt;</span></>}
+            {(currentSection === 'quotations' || currentSection === 'invitation') && user?.role !== 'Customer' && <><span>Dashboard</span><span>&gt;</span></>}
             <span className="capitalize">{sectionTitle}</span>
           </div>
         </div>
