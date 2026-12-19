@@ -128,6 +128,26 @@ export interface Quotation {
   updatedAt: string;
 }
 
+export interface InvitationGuest {
+  name: string;
+  passportNumber: string;
+  nationality: string;
+}
+
+export interface InvitationInput {
+  letterDate: string;
+  recipientSomali: string;
+  recipientEnglish: string;
+  guests: InvitationGuest[];
+  signedBy: string;
+}
+
+export interface Invitation extends InvitationInput {
+  id: string;
+  invitationNumber: string;
+  createdAt: string;
+}
+
 export type QuickPopupType = 'Right Sidebar' | 'Screen Modal';
 export type QuickPopupDesign = 'Image' | 'Custom Content';
 export type QuickPopupDisplayPage = 'Home' | 'Academic' | 'Courses' | 'Admissions' | 'News' | 'About Us' | 'Contact';

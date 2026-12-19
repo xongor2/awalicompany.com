@@ -5,6 +5,7 @@ import type { ShopCheckoutInput, ShoppingBillingTransaction, ShoppingOrder, Shop
 import type { PaymentGateway, PaymentGatewayInput, PaymentGatewaySettings, PaymentGatewayTestResult } from '../../../DataBase/models.ts';
 import type { HealthRecord, HealthRecordInput } from '../../../DataBase/models.ts';
 import type { ConsultingRecord, ConsultingRecordInput } from '../../../DataBase/models.ts';
+import type { Invitation, InvitationInput } from '../../../DataBase/models.ts';
 
 const API_BASE = '/api';
 type CustomerPayload = Omit<Customer, 'id' | 'createdAt' | 'updatedAt' | 'createdByUserId' | 'createdByName' | 'createdByEmail'>;
@@ -30,6 +31,38 @@ async function handleResponse<T>(res: Response): Promise<T> {
 }
 
 export const api = {
+  async getInvitationBranding(signal?: AbortSignal): Promise<{ configured: boolean }> {
+    return handleResponse(await fetch(`${API_BASE}/invitations/branding`, { headers: getAuthHeaders(), signal }));
+  },
+
+  async saveInvitationBranding(signature: string, stamp: string): Promise<{ configured: boolean }> {
+    return handleResponse(await fetch(`${API_BASE}/invitations/branding`, {
+      method: 'PUT', headers: getAuthHeaders(), body: JSON.stringify({ signature, stamp }),
+    }));
+  },
+
+  async getInvitations(signal?: AbortSignal): Promise<Invitation[]> {
+    return handleResponse(await fetch(`${API_BASE}/invitations`, { headers: getAuthHeaders(), signal }));
+  },
+
+  async saveInvitation(input: InvitationInput, id?: string): Promise<Invitation> {
+    return handleResponse(await fetch(`${API_BASE}/invitations${id ? `/${encodeURIComponent(id)}` : ''}`, {
+      method: id ? 'PUT' : 'POST', headers: getAuthHeaders(), body: JSON.stringify(input),
+    }));
+  },
+
+  async deleteInvitation(id: string): Promise<void> {
+    const res = await fetch(`${API_BASE}/invitations/${encodeURIComponent(id)}`, { method: 'DELETE', headers: getAuthHeaders() });
+    if (!res.ok) await handleResponse(res);
+  },
+
+  async getInvitationPdf(id: string, signal?: AbortSignal): Promise<Blob> {
+    const res = await fetch(`${API_BASE}/invitations/${encodeURIComponent(id)}/pdf`, { headers: getAuthHeaders(), signal });
+    if (!res.ok) await handleResponse(res);
+    if (!res.headers.get('content-type')?.includes('application/pdf')) throw new Error('The invitation PDF could not be loaded.');
+    return res.blob();
+  },
+
   async submitConsultingRecord(record: ConsultingRecordInput): Promise<{ message: string }> {
     return handleResponse(await fetch(`${API_BASE}/consulting-records`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(record),

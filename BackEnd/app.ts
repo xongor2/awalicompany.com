@@ -15,6 +15,7 @@ import { healthRecordRouter } from './routes/healthRecordRoutes.ts';
 import { consultingRecordRouter } from './routes/consultingRecordRoutes.ts';
 import { quickPopupRouter } from './routes/quickPopupRoutes.ts';
 import { quotationRouter } from './routes/quotationRoutes.ts';
+import { invitationRouter } from './routes/invitationRoutes.ts';
 import { customerRouter } from './routes/customerRoutes.ts';
 import { commissionRouter } from './routes/commissionRoutes.ts';
 import { paymentRouter } from './routes/paymentRoutes.ts';
@@ -77,6 +78,7 @@ export function createExpressApp() {
   app.use('/api/health-records', healthRecordRouter);
   app.use('/api/consulting-records', consultingRecordRouter);
   app.use('/api/quotations', quotationRouter);
+  app.use('/api/invitations', invitationRouter);
   app.use('/api/customers', customerRouter);
   app.use('/api/commissions', commissionRouter);
   app.use('/api/payments', paymentRouter);
