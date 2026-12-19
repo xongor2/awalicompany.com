@@ -21,6 +21,7 @@ import { PlaceholderPage } from '../../components/public/PlaceholderPage';
 import { PublicFooter } from '../../components/public/PublicFooter';
 import { PublicQuickPopup } from '../../components/public/PublicQuickPopup';
 import { Property, QuickPopupDisplayPage } from '../../types';
+import { getPropertyId, propertyPath, realEstatePath } from './propertyLinks';
 
 export interface LandingPageContainerProps {
   onOpenPortal: () => void;
@@ -43,7 +44,7 @@ export type PublicPageKey =
   | 'blog'
   | 'contact';
 
-const publicPaths: Partial<Record<PublicPageKey, string>> = { partners: '/partners', shop: '/shop', cart: '/cart', checkout: '/checkout' };
+const publicPaths: Partial<Record<PublicPageKey, string>> = { 'real-estate': realEstatePath, partners: '/partners', shop: '/shop', cart: '/cart', checkout: '/checkout' };
 const getPublicPath = (page: PublicPageKey): string | undefined =>
   publicPaths[page];
 
@@ -53,6 +54,7 @@ const getPublicPage = (): PublicPageKey => {
   if (path === '/shop') return 'shop';
   if (path === '/cart') return 'cart';
   if (path === '/checkout') return 'checkout';
+  if (path === realEstatePath) return 'real-estate';
   return window.history.state?.publicPage ?? 'home';
 };
 
@@ -77,6 +79,7 @@ export const LandingPageContainer: React.FC<LandingPageContainerProps> = ({
 }) => {
   const [currentPage, setCurrentPage] = useState(getPublicPage);
   const [selectedProperty, setSelectedProperty] = useState<Property | null>(null);
+  const [selectedPropertyId, setSelectedPropertyId] = useState(getPropertyId);
   const shopCart = useShopCart();
 
   useEffect(() => {
@@ -88,6 +91,7 @@ export const LandingPageContainer: React.FC<LandingPageContainerProps> = ({
         window.history.replaceState({ publicPage: page }, '', `${path}${search}${hash}`);
       }
       setSelectedProperty(null);
+      setSelectedPropertyId(getPropertyId());
       setCurrentPage(page);
     };
     syncPublicPage();
@@ -97,7 +101,7 @@ export const LandingPageContainer: React.FC<LandingPageContainerProps> = ({
 
   const handleNavigate = (page: string) => {
     const nextPage = (page === 'service' ? 'consulting' : page) as PublicPageKey;
-    if (nextPage !== currentPage) {
+    if (nextPage !== currentPage || (nextPage === 'real-estate' && selectedPropertyId)) {
       const nextPath = getPublicPath(nextPage);
       if (nextPath || getPublicPath(currentPage)) {
         window.history.replaceState({ publicPage: currentPage }, '');
@@ -106,12 +110,20 @@ export const LandingPageContainer: React.FC<LandingPageContainerProps> = ({
       setCurrentPage(nextPage);
     }
     setSelectedProperty(null);
+    setSelectedPropertyId(null);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleSelectFeaturedProperty = (prop: Property) => {
-    handleNavigate('real-estate');
+    const nextPath = propertyPath(prop.id);
+    if (`${window.location.pathname}${window.location.search}` !== nextPath) {
+      window.history.replaceState({ publicPage: currentPage }, '');
+      window.history.pushState({ publicPage: 'real-estate' }, '', nextPath);
+    }
+    setCurrentPage('real-estate');
     setSelectedProperty(prop);
+    setSelectedPropertyId(prop.id);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   return (
@@ -167,7 +179,9 @@ export const LandingPageContainer: React.FC<LandingPageContainerProps> = ({
             onNavigateHome={() => handleNavigate('home')}
             onNavigate={handleNavigate}
             selectedProperty={selectedProperty}
-            onClearSelectedProperty={() => setSelectedProperty(null)}
+            selectedPropertyId={selectedPropertyId}
+            onSelectProperty={handleSelectFeaturedProperty}
+            onClearSelectedProperty={() => handleNavigate('real-estate')}
           />
         ) : currentPage === 'partners' ? (
           <AgenciesPage

@@ -29,6 +29,8 @@ export interface RealEstatePageProps {
   onNavigateHome: () => void;
   onNavigate: (page: string) => void;
   selectedProperty?: Property | null;
+  selectedPropertyId: string | null;
+  onSelectProperty: (property: Property) => void;
   onClearSelectedProperty?: () => void;
 }
 
@@ -49,22 +51,16 @@ export const RealEstatePage: React.FC<RealEstatePageProps> = ({
   onNavigateHome,
   onNavigate,
   selectedProperty: externalSelectedProperty,
+  selectedPropertyId,
+  onSelectProperty,
   onClearSelectedProperty,
 }) => {
   const [properties, setProperties] = useState<Property[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // Active property for dedicated full page view (NOT a popup)
-  const [activeProperty, setActiveProperty] = useState<Property | null>(
-    externalSelectedProperty || null
-  );
-
-  // Sync external property if passed
-  useEffect(() => {
-    if (externalSelectedProperty) {
-      setActiveProperty(externalSelectedProperty);
-    }
-  }, [externalSelectedProperty]);
+  const activeProperty = selectedPropertyId
+    ? properties.find(property => property.id === selectedPropertyId) ?? (externalSelectedProperty?.id === selectedPropertyId ? externalSelectedProperty : null)
+    : null;
 
   // Filters state
   const [searchQuery, setSearchQuery] = useState('');
@@ -205,29 +201,35 @@ export const RealEstatePage: React.FC<RealEstatePageProps> = ({
     selectedBuyRent !== 'All';
 
   const handleOpenProperty = (prop: Property) => {
-    setActiveProperty(prop);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    onSelectProperty(prop);
   };
 
   // If a property is active, render the dedicated full page (NOT a popup modal)
   if (activeProperty) {
     return (
       <PropertyDetailPage
+        key={activeProperty.id}
         property={activeProperty}
         allProperties={properties}
         onBack={() => {
-          setActiveProperty(null);
           if (onClearSelectedProperty) onClearSelectedProperty();
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }}
-        onSelectProperty={(p) => {
-          setActiveProperty(p);
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        }}
+        onSelectProperty={handleOpenProperty}
         onNavigateHome={onNavigateHome}
       />
     );
   }
+
+  if (selectedPropertyId) return (
+    <div className="mx-auto min-h-[50vh] max-w-3xl px-6 py-20 text-center text-[#151A46] dark:text-white">
+      {loading ? <p role="status">Loading property…</p> : <>
+        <h1 className="font-heading text-2xl font-bold">Property unavailable</h1>
+        <p className="mt-3 text-sm text-[#5F667A] dark:text-[#AEB4C7]">This listing could not be found or loaded.</p>
+        <button type="button" className="mt-5 rounded-lg bg-[#FF7817] px-4 py-2.5 text-sm font-semibold text-white" onClick={onClearSelectedProperty}>Back to Property Listings</button>
+      </>}
+    </div>
+  );
 
   return (
     <div className="w-full min-h-screen bg-[#F8F9FC] dark:bg-[#0B1030] text-[#171A2B] dark:text-white transition-colors">

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   ArrowLeft,
   MapPin,
@@ -23,8 +23,16 @@ import {
   ShoppingBag,
   CreditCard,
   Landmark,
+  Facebook,
+  Instagram,
+  Copy,
+  Mail,
+  ExternalLink,
 } from 'lucide-react';
 import { Property } from '../../types';
+import { api } from '../../services/api';
+import { Modal } from '../../components/ui/Modal';
+import { propertyPath } from './propertyLinks';
 
 function RoadIcon({ className = "w-5 h-5" }: { className?: string }) {
   return (
@@ -113,19 +121,68 @@ export const PropertyDetailPage: React.FC<PropertyDetailPageProps> = ({
   const [clientPhone, setClientPhone] = useState('');
   const [clientEmail, setClientEmail] = useState('');
   const [clientNotes, setClientNotes] = useState('');
-  const [copySuccess, setCopySuccess] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
+  const [shareFeedback, setShareFeedback] = useState('');
+  const [bookingError, setBookingError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const submitting = useRef(false);
+  const pendingRequest = useRef<{ id: string; payload: string } | null>(null);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!clientName || !clientPhone) return;
-    setFormSubmitted(true);
+    if (submitting.current) return;
+    setBookingError('');
+    submitting.current = true;
+    setIsSubmitting(true);
+    try {
+      const request = { propertyId: property.id, fullName: clientName.trim(), phone: clientPhone.trim(), email: clientEmail.trim(), tourDate: bookingDate || null, notes: clientNotes.trim() };
+      const payload = JSON.stringify(request);
+      if (pendingRequest.current?.payload !== payload) pendingRequest.current = { id: crypto.randomUUID(), payload };
+      await api.submitPropertyRecord({ ...request, id: pendingRequest.current.id });
+      pendingRequest.current = null;
+      setFormSubmitted(true);
+    } catch (error) {
+      setBookingError(error instanceof Error ? error.message : 'Unable to submit your viewing request. Please try again.');
+    } finally {
+      submitting.current = false;
+      setIsSubmitting(false);
+    }
   };
 
-  const handleShare = () => {
-    navigator.clipboard?.writeText(window.location.href);
-    setCopySuccess(true);
-    setTimeout(() => setCopySuccess(false), 2000);
-  };
+  const shareUrl = new URL(propertyPath(property.id), window.location.origin).href;
+  const shareText = `${property.title} · ${property.location} | AW Ali Company`;
+  const encodedUrl = encodeURIComponent(shareUrl);
+  const encodedText = encodeURIComponent(shareText);
+  const nativeShareAvailable = typeof navigator.share === 'function' &&
+    (typeof navigator.canShare !== 'function' || navigator.canShare({ title: property.title, text: shareText, url: shareUrl }));
+
+  async function copyShareLink(feedback = 'Link copied to clipboard.') {
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setShareFeedback(feedback);
+    } catch {
+      setShareFeedback('Select and copy the property link below.');
+    }
+  }
+
+  async function shareToApps() {
+    try {
+      await navigator.share({ title: property.title, text: shareText, url: shareUrl });
+      setShareOpen(false);
+    } catch (error) {
+      if (!(error instanceof DOMException && error.name === 'AbortError')) {
+        setShareFeedback('Choose one of the sharing options or copy the link.');
+      }
+    }
+  }
+
+  const shareOptions = [
+    { label: 'Facebook', icon: Facebook, color: '#1877F2', href: `https://www.facebook.com/sharer/sharer.php?u=${encodedUrl}` },
+    { label: 'WhatsApp', icon: MessageCircle, color: '#168345', href: `https://wa.me/?text=${encodeURIComponent(`${shareText}\n${shareUrl}`)}` },
+    { label: 'Telegram', icon: Send, color: '#1689D5', href: `https://t.me/share/url?url=${encodedUrl}&text=${encodedText}` },
+    { label: 'X', icon: ExternalLink, color: '#171A2B', href: `https://twitter.com/intent/tweet?url=${encodedUrl}&text=${encodedText}` },
+    { label: 'Email', icon: Mail, color: '#B84A00', href: `mailto:?subject=${encodeURIComponent(property.title)}&body=${encodeURIComponent(`${shareText}\n${shareUrl}`)}` },
+  ];
 
   // Related properties (same property type or same country, excluding current)
   const relatedProperties = allProperties
@@ -159,15 +216,47 @@ export const PropertyDetailPage: React.FC<PropertyDetailPageProps> = ({
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={handleShare}
+              onClick={() => { setShareFeedback(''); setShareOpen(true); }}
+              aria-haspopup="dialog"
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-[#5F667A] dark:text-[#AAB2CA] hover:bg-[#F0F3F9] dark:hover:bg-white/5 transition-colors cursor-pointer border border-[#E2E6EF] dark:border-white/10"
             >
               <Share2 className="w-3.5 h-3.5" />
-              <span>{copySuccess ? 'Link Copied!' : 'Share'}</span>
+              <span>Share</span>
             </button>
           </div>
         </div>
       </div>
+
+      <Modal isOpen={shareOpen} onClose={() => setShareOpen(false)} title="Share Property" maxWidth="lg">
+        <div className="space-y-5">
+          <div className="flex items-center gap-3 rounded-xl border border-[#D9DDE8] p-3 dark:border-[#252B5C]">
+            <img src={finalImages[0]} alt="" className="size-16 shrink-0 rounded-lg object-cover" />
+            <div className="min-w-0"><p className="font-semibold text-[#151A46] dark:text-white">{property.title}</p><p className="mt-1 text-xs text-[#5F667A] dark:text-[#AEB4C7]">{property.location}</p></div>
+          </div>
+          <div className="grid grid-cols-3 gap-3 sm:grid-cols-6">
+            {shareOptions.map(({ label, icon: Icon, color, href }) => (
+              <a key={label} href={href} target={label === 'Email' ? undefined : '_blank'} rel="noopener noreferrer" className="flex flex-col items-center gap-2 rounded-xl p-2 text-xs font-medium text-[#5F667A] transition-colors hover:bg-[#FFF1E6] focus-visible:outline-2 focus-visible:outline-[#FF7817] dark:text-[#AEB4C7] dark:hover:bg-[#252B5C]">
+                <span className="grid size-11 place-items-center rounded-full bg-[#F0F3F9] dark:bg-white" style={{ color }}><Icon size={22} aria-hidden="true" /></span>{label}
+              </a>
+            ))}
+            <button type="button" className="flex flex-col items-center gap-2 rounded-xl p-2 text-xs font-medium text-[#5F667A] transition-colors hover:bg-[#FFF1E6] focus-visible:outline-2 focus-visible:outline-[#FF7817] dark:text-[#AEB4C7] dark:hover:bg-[#252B5C]" onClick={() => {
+              if (nativeShareAvailable) void shareToApps();
+              else {
+                window.open('https://www.instagram.com/', '_blank', 'noopener,noreferrer');
+                void copyShareLink('Link copied. Paste it into your Instagram message or story.');
+              }
+            }}>
+              <span className="grid size-11 place-items-center rounded-full bg-[#FCE9F0] text-[#C13584]"><Instagram size={22} aria-hidden="true" /></span>Instagram
+            </button>
+          </div>
+          {nativeShareAvailable && <button type="button" onClick={() => void shareToApps()} className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#FF7817] px-4 py-3 text-sm font-semibold text-white hover:bg-[#E66606]"><Share2 size={16} /> Share to apps</button>}
+          <div className="flex gap-2">
+            <input aria-label="Property link" readOnly value={shareUrl} onFocus={event => event.currentTarget.select()} className="min-w-0 flex-1 rounded-lg border border-[#D9DDE8] bg-[#F8F9FC] px-3 text-xs dark:border-[#252B5C] dark:bg-[#0B1030]" />
+            <button type="button" onClick={() => void copyShareLink()} className="inline-flex shrink-0 items-center gap-2 rounded-lg border border-[#D9DDE8] px-3 py-2 text-sm font-semibold hover:bg-[#FFF1E6] dark:border-[#252B5C] dark:hover:bg-[#252B5C]"><Copy size={15} /> Copy link</button>
+          </div>
+          {shareFeedback && <p role="status" className="text-xs text-[#5F667A] dark:text-[#AEB4C7]">{shareFeedback}</p>}
+        </div>
+      </Modal>
 
       {/* Main Page Body */}
       <div className="max-w-[1360px] mx-auto px-4 sm:px-8 py-8 lg:py-10 space-y-10">
@@ -544,7 +633,7 @@ export const PropertyDetailPage: React.FC<PropertyDetailPageProps> = ({
                     </p>
                     <button
                       type="button"
-                      onClick={() => setFormSubmitted(false)}
+                      onClick={() => { setFormSubmitted(false); setBookingDate(''); setClientName(''); setClientPhone(''); setClientEmail(''); setClientNotes(''); setBookingError(''); }}
                       className="text-xs font-bold text-[#FF7817] hover:underline pt-2 cursor-pointer"
                     >
                       Submit another inquiry
@@ -559,6 +648,8 @@ export const PropertyDetailPage: React.FC<PropertyDetailPageProps> = ({
                       <input
                         type="text"
                         required
+                        maxLength={150}
+                        disabled={isSubmitting}
                         value={clientName}
                         onChange={(e) => setClientName(e.target.value)}
                         placeholder="e.g. Abdirahman Ali"
@@ -573,6 +664,8 @@ export const PropertyDetailPage: React.FC<PropertyDetailPageProps> = ({
                       <input
                         type="tel"
                         required
+                        maxLength={50}
+                        disabled={isSubmitting}
                         value={clientPhone}
                         onChange={(e) => setClientPhone(e.target.value)}
                         placeholder="+252 61 ... or +90 532 ..."
@@ -586,6 +679,8 @@ export const PropertyDetailPage: React.FC<PropertyDetailPageProps> = ({
                       </label>
                       <input
                         type="email"
+                        maxLength={191}
+                        disabled={isSubmitting}
                         value={clientEmail}
                         onChange={(e) => setClientEmail(e.target.value)}
                         placeholder="yourname@domain.com"
@@ -599,6 +694,7 @@ export const PropertyDetailPage: React.FC<PropertyDetailPageProps> = ({
                       </label>
                       <input
                         type="date"
+                        disabled={isSubmitting}
                         value={bookingDate}
                         onChange={(e) => setBookingDate(e.target.value)}
                         className="w-full px-3.5 py-2.5 text-xs rounded-xl border border-[#D9DFEC] dark:border-[#222B5D] bg-[#F8F9FC] dark:bg-[#0B1030] text-[#171A2B] dark:text-white focus:outline-none focus:border-[#FF7817]"
@@ -611,6 +707,8 @@ export const PropertyDetailPage: React.FC<PropertyDetailPageProps> = ({
                       </label>
                       <textarea
                         rows={2}
+                        maxLength={10000}
+                        disabled={isSubmitting}
                         value={clientNotes}
                         onChange={(e) => setClientNotes(e.target.value)}
                         placeholder="Inquire about title deed, payment milestones, or immediate occupancy..."
@@ -618,12 +716,14 @@ export const PropertyDetailPage: React.FC<PropertyDetailPageProps> = ({
                       />
                     </div>
 
+                    {bookingError && <p role="alert" className="text-xs text-rose-700 dark:text-rose-300">{bookingError}</p>}
                     <button
                       type="submit"
+                      disabled={isSubmitting}
                       className="w-full py-3.5 px-4 text-xs font-bold text-white bg-gradient-to-r from-[#FF7817] to-[#E66606] hover:from-[#E66606] hover:to-[#D15500] rounded-xl shadow-md cursor-pointer transition-all flex items-center justify-center gap-2"
                     >
                       <Send className="w-3.5 h-3.5" />
-                      <span>Confirm Private Viewing</span>
+                      <span>{isSubmitting ? 'Submitting…' : 'Confirm Private Viewing'}</span>
                     </button>
                   </form>
                 )}

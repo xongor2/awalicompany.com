@@ -11,6 +11,7 @@ import { DashboardPage } from './pages/dashboard/DashboardPage';
 import { InvitationPage } from './pages/dashboard/InvitationPage';
 import { CustomerDashboardPage } from './pages/dashboard/CustomerDashboardPage';
 import { PropertiesListPage } from './pages/properties/PropertiesListPage';
+import { PropertiesRecordPage } from './pages/properties/PropertiesRecordPage';
 import { LocationCategoriesPage } from './pages/properties/LocationCategoriesPage';
 import { PropertyFormPage } from './pages/properties/PropertyFormModal';
 import { ServicesListPage } from './pages/services/ServicesListPage';
@@ -48,6 +49,7 @@ const dashboardRoutes = [
   { id: 'invitation', path: '/dashboard/invitation' },
   { id: 'health-record', path: '/dashboard/health/records' },
   { id: 'consulting-record', path: '/dashboard/consulting/records' },
+  { id: 'property-record', path: '/dashboard/properties/records' },
   { id: 'payment-api', path: '/payment' },
   { id: 'partners', path: '/dashboard/partners' },
   { id: 'payments', path: '/dashboard/partners/payments' },
@@ -76,7 +78,7 @@ const MainApplication: React.FC = () => {
   const [globalSearchTerm, setGlobalSearchTerm] = useState('');
   const pageAccess = user?.pageAccess.filter(page =>
     (page !== 'payment-api' || (user.role === 'Admin' && user.status === 'Active')) &&
-    (!['health-record', 'consulting-record'].includes(page) || user.status === 'Active')) ?? [];
+    (!['health-record', 'consulting-record', 'property-record'].includes(page) || user.status === 'Active')) ?? [];
   const requestedSection = dashboardRoute?.id ?? activeSection;
   const currentSection = canAccessSection(pageAccess, requestedSection)
     ? requestedSection
@@ -324,6 +326,7 @@ const MainApplication: React.FC = () => {
       {currentSection === 'countries' && <LocationCategoriesPage kind="Country" />}
 
       {currentSection === 'cities' && <LocationCategoriesPage kind="City" />}
+      {currentSection === 'property-record' && <PropertiesRecordPage />}
 
       {currentSection === 'services' && (
         <ServicesListPage

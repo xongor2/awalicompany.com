@@ -149,7 +149,7 @@ export async function createInvitationPdf(invitation: Invitation, branding: { si
   doc.text(signerLines, margin, y, { lineHeightFactor: 1.25 });
   y += signerLines.length * 4.5 + 0.5;
   font(10, 'normal');
-  doc.text('AW Ali Company', margin, y);
+  doc.text('CEO and Co-Founder', margin, y);
 
   const pages = doc.getNumberOfPages();
   for (let page = 1; page <= pages; page++) {

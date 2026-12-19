@@ -53,6 +53,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     education: 'Education',
     properties: 'Properties',
     'property-form': 'Property Form',
+    'property-record': 'Properties Record',
     countries: 'Countries',
     cities: 'Cities',
     services: 'Consulting',
@@ -98,6 +99,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             {currentSection === 'payment-api' && <><span>Settings</span><span>&gt;</span></>}
             {currentSection === 'health-record' && user?.role !== 'Customer' && <><span>Health</span><span>&gt;</span></>}
             {currentSection === 'consulting-record' && user?.role !== 'Customer' && <><span>Consulting</span><span>&gt;</span></>}
+            {currentSection === 'property-record' && user?.role !== 'Customer' && <><span>Properties</span><span>&gt;</span></>}
             {(currentSection === 'quotations' || currentSection === 'invitation') && user?.role !== 'Customer' && <><span>Dashboard</span><span>&gt;</span></>}
             <span className="capitalize">{sectionTitle}</span>
           </div>

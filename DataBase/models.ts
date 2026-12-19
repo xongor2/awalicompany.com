@@ -326,6 +326,22 @@ export interface ConsultingRecord extends ConsultingRecordInput {
   serviceName: string;
   createdAt: string;
 }
+
+export interface PropertyRecordInput {
+  id: string;
+  propertyId: string;
+  fullName: string;
+  phone: string;
+  email: string;
+  tourDate: string | null;
+  notes: string;
+}
+
+export interface PropertyRecord extends PropertyRecordInput {
+  propertyTitle: string;
+  propertyLocation: string;
+  createdAt: string;
+}
 export interface ShoppingProductCategory {
   id: string;
   name: string;
