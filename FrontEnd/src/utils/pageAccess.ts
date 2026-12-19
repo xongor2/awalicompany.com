@@ -15,6 +15,7 @@ const PAGE_ORDER: NavSection[] = [
   'health-record',
   'education',
   'properties',
+  'property-record',
   'services',
   'consulting-record',
   ...shoppingSections.map(page => page.id),

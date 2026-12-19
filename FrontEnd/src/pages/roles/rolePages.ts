@@ -38,6 +38,7 @@ export const ROLE_PAGE_GROUPS: { name: string; pages: readonly RolePage[] }[] = 
       { id: 'properties', label: 'Properties', description: 'Property listings and details', icon: Building2 },
       { id: 'countries', label: 'Countries', description: 'Property countries', icon: Globe2, accessNote: 'Via Properties' },
       { id: 'cities', label: 'Cities', description: 'Property cities', icon: MapPin, accessNote: 'Via Properties' },
+      { id: 'property-record', label: 'Properties Record', description: 'Submitted property viewing requests', icon: ClipboardList },
     ],
   },
   {

@@ -5,6 +5,7 @@ import type { ShopCheckoutInput, ShoppingBillingTransaction, ShoppingOrder, Shop
 import type { PaymentGateway, PaymentGatewayInput, PaymentGatewaySettings, PaymentGatewayTestResult } from '../../../DataBase/models.ts';
 import type { HealthRecord, HealthRecordInput } from '../../../DataBase/models.ts';
 import type { ConsultingRecord, ConsultingRecordInput } from '../../../DataBase/models.ts';
+import type { PropertyRecord, PropertyRecordInput } from '../../../DataBase/models.ts';
 import type { Invitation, InvitationInput } from '../../../DataBase/models.ts';
 
 const API_BASE = '/api';
@@ -31,6 +32,15 @@ async function handleResponse<T>(res: Response): Promise<T> {
 }
 
 export const api = {
+  async submitPropertyRecord(record: PropertyRecordInput): Promise<{ message: string }> {
+    return handleResponse(await fetch(`${API_BASE}/property-records`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(record),
+    }));
+  },
+
+  async getPropertyRecords(signal?: AbortSignal): Promise<PropertyRecord[]> {
+    return handleResponse(await fetch(`${API_BASE}/property-records`, { headers: getAuthHeaders(), signal }));
+  },
   async getInvitationBranding(signal?: AbortSignal): Promise<{ configured: boolean }> {
     return handleResponse(await fetch(`${API_BASE}/invitations/branding`, { headers: getAuthHeaders(), signal }));
   },

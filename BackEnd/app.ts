@@ -13,6 +13,7 @@ import { educationRouter } from './routes/educationRoutes.ts';
 import { healthSpecialtyRouter } from './routes/healthSpecialtyRoutes.ts';
 import { healthRecordRouter } from './routes/healthRecordRoutes.ts';
 import { consultingRecordRouter } from './routes/consultingRecordRoutes.ts';
+import { propertyRecordRouter } from './routes/propertyRecordRoutes.ts';
 import { quickPopupRouter } from './routes/quickPopupRoutes.ts';
 import { quotationRouter } from './routes/quotationRoutes.ts';
 import { invitationRouter } from './routes/invitationRoutes.ts';
@@ -77,6 +78,7 @@ export function createExpressApp() {
   app.use('/api/health-specialties', healthSpecialtyRouter);
   app.use('/api/health-records', healthRecordRouter);
   app.use('/api/consulting-records', consultingRecordRouter);
+  app.use('/api/property-records', propertyRecordRouter);
   app.use('/api/quotations', quotationRouter);
   app.use('/api/invitations', invitationRouter);
   app.use('/api/customers', customerRouter);
@@ -97,6 +99,10 @@ export function createExpressApp() {
   app.use('/api/newsletter', inquiryRouter);
 
   app.use((err: any, req: express.Request, res: express.Response, _next: express.NextFunction) => {
+    if (req.path === '/api/property-records' || req.path.startsWith('/api/property-records/')) {
+      console.error('[Properties records] Request could not be completed.');
+      return res.status(err?.type === 'entity.parse.failed' ? 400 : 500).json({ error: 'The viewing request could not be processed.' });
+    }
     if (req.path === '/api/consulting-records' || req.path.startsWith('/api/consulting-records/')) {
       console.error('[Consulting records] Request could not be completed.');
       return res.status(err?.type === 'entity.parse.failed' ? 400 : 500).json({ error: 'The consultation request could not be processed.' });

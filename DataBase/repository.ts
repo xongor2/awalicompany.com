@@ -1124,6 +1124,12 @@ export async function initializeDatabase():Promise<void>{
       AND NOT EXISTS (SELECT 1 FROM app_migrations WHERE migration_key = 'consulting-record-page-access-v1')`);
   await query("INSERT IGNORE INTO app_migrations (migration_key) VALUES ('consulting-record-page-access-v1')");
   await query(`UPDATE roles
+    SET page_access = JSON_ARRAY_APPEND(page_access, '$', 'property-record')
+    WHERE name = 'Admin' AND type = 'System'
+      AND JSON_CONTAINS(page_access, JSON_QUOTE('property-record')) = 0
+      AND NOT EXISTS (SELECT 1 FROM app_migrations WHERE migration_key = 'property-record-page-access-v1')`);
+  await query("INSERT IGNORE INTO app_migrations (migration_key) VALUES ('property-record-page-access-v1')");
+  await query(`UPDATE roles
     SET page_access = JSON_ARRAY_APPEND(page_access, '$', 'invitation')
     WHERE name = 'Admin' AND type = 'System'
       AND JSON_CONTAINS(page_access, JSON_QUOTE('invitation')) = 0
