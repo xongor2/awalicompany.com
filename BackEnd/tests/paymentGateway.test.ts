@@ -166,7 +166,7 @@ test('checkout uses one WaafiPay gateway for EVC Plus, ZAAD and Sahal', async ()
   const oldWebhookSecret = process.env.WAAFIPAY_WEBHOOK_SECRET;
   process.env.PAYMENTS_SECRET = randomBytes(32).toString('hex');
   const webhookSecret = randomBytes(32).toString('hex');
-  process.env.WAAFIPAY_WEBHOOK_SECRET = webhookSecret;
+  delete process.env.WAAFIPAY_WEBHOOK_SECRET;
   const server = createExpressApp().listen(0, '127.0.0.1');
   await once(server, 'listening');
   const address = server.address();
@@ -258,6 +258,9 @@ test('checkout uses one WaafiPay gateway for EVC Plus, ZAAD and Sahal', async ()
         'X-Webhook-Signature': validSignature ? signature : '0'.repeat(64),
       } });
     };
+    assert.equal((await callback(0.05, true)).status, 503);
+    assert.equal((await status(late.id)).walletPayment, 'VerificationPending');
+    process.env.WAAFIPAY_WEBHOOK_SECRET = webhookSecret;
     assert.equal((await callback(0.05, false)).status, 401);
     assert.equal((await callback(0.04, true)).status, 200);
     assert.equal((await status(late.id)).walletPayment, 'VerificationPending');
@@ -267,6 +270,8 @@ test('checkout uses one WaafiPay gateway for EVC Plus, ZAAD and Sahal', async ()
     assert.equal(await stock(), 6);
     const queued = await query<{ order_status: string }[]>('SELECT order_status FROM shopping_order_emails WHERE order_id = ?', [late.id]);
     assert.deepEqual(queued.map(row => row.order_status), ['Paid']);
+
+    delete process.env.WAAFIPAY_WEBHOOK_SECRET;
     response = 'approve';
     for (const [provider, phone, normalized] of [
       ['ZAAD', '631234567', '252631234567'],

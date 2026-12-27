@@ -130,7 +130,7 @@ shopCheckoutRouter.post('/', asyncHandler(async (req: AuthenticatedRequest, res)
       if (active) return res.json(active);
 
       const gateway = await getLivePaymentCredentials(COMPANY_BUSINESS_ID);
-      if (!gateway || !paymentsReady() || !process.env.WAAFIPAY_WEBHOOK_SECRET?.trim()) {
+      if (!gateway || !paymentsReady()) {
         return res.status(503).json({ error: walletUnavailable });
       }
       let apiKey: string;
