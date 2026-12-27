@@ -126,7 +126,8 @@ export const shoppingOrders = {
     const [row] = await query<(RowDataPacket & { id: string; status: ShoppingOrderStatus; total: string; state: WalletPaymentRow['state']; elapsed: number })[]>(
       `SELECT orders.id, orders.status, orders.total, payment.state, TIMESTAMPDIFF(SECOND, payment.created_at, NOW(3)) AS elapsed
       FROM shopping_wallet_payments payment JOIN shopping_orders orders ON orders.id = payment.order_id
-      WHERE orders.created_by_user_id = ? AND ${id ? 'payment.order_id = ?' : 'payment.active_customer_id = ?'}`, [userId, id ?? userId]);
+      WHERE orders.created_by_user_id = ? AND ${id ? 'payment.order_id = ?' : 'payment.active_customer_id = ?'}
+      ORDER BY payment.created_at DESC, payment.order_id DESC LIMIT 1`, [userId, id ?? userId]);
     if (!row) return null;
     const walletPayment = row.state === 'Processing' ? (row.elapsed < 65 ? 'AwaitingApproval' : 'VerificationPending')
       : row.state === 'Unknown' ? 'VerificationPending' : row.state;
@@ -248,9 +249,6 @@ export const shoppingOrders = {
     } catch (error) {
       if (typeof error !== 'object' || error === null || !('code' in error) || error.code !== 'ER_DUP_ENTRY') throw error;
       const [existing] = await query<OrderRow[]>('SELECT * FROM shopping_orders WHERE id = ? AND created_by_user_id = ?', [input.id, userId]);
-      if (!existing && checkout?.waafiMerchantUid && await shoppingOrders.getWalletCheckout(userId)) {
-        throw new ShoppingOrderError('You already have a mobile money payment awaiting verification. Check that payment before placing another order.');
-      }
       const saved = existing && await getDetails(input.id);
       const submitted = new Map(input.items.map(item => [item.productId, item.quantity]));
       if (!saved || saved.customerName !== input.customerName || saved.customerEmail !== input.customerEmail || saved.items.length !== submitted.size ||

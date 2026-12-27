@@ -126,8 +126,6 @@ shopCheckoutRouter.post('/', asyncHandler(async (req: AuthenticatedRequest, res)
       billing.phone = number;
       const existing = await shoppingOrders.getWalletCheckout(userId, input.id);
       if (existing) return res.json(existing);
-      const active = await shoppingOrders.getWalletCheckout(userId);
-      if (active) return res.json(active);
 
       const gateway = await getLivePaymentCredentials(COMPANY_BUSINESS_ID);
       if (!gateway || !paymentsReady()) {

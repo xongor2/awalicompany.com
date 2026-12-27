@@ -266,9 +266,17 @@ test('checkout uses one WaafiPay gateway for EVC Plus, ZAAD and Sahal', async ()
       reference: `ORDER-${unconfirmed.id}`, status: 'Pending', canCancelAfterVerification: true,
     });
     assert.equal((await request(`/shopping/orders/${unconfirmed.id}/status`, 'PUT', admin, { status: 'Completed' })).status, 409);
-    assert.equal((await (await submit(order())).json()).id, unconfirmed.id);
+    response = 'approve';
+    expectedAccount = '252611234567';
+    const newOrder = order();
+    const newPayment = await submit(newOrder);
+    assert.equal(newPayment.status, 201);
+    const newReceipt = await newPayment.json();
+    assert.equal(newReceipt.id, newOrder.id);
+    assert.equal(newReceipt.walletPayment, 'Paid');
+    assert.equal((await (await submit(unconfirmed)).json()).id, unconfirmed.id);
     assert.equal((await status(unconfirmed.id)).walletPayment, 'VerificationPending');
-    assert.equal(await stock(), 4);
+    assert.equal(await stock(), 3);
     const cancel = (id: string, verifiedNotCharged: boolean) =>
       request(`/shopping/orders/${id}/status`, 'PUT', admin, { status: 'Cancelled', verifiedNotCharged });
     assert.equal((await cancel(first.id, true)).status, 409);
@@ -277,13 +285,13 @@ test('checkout uses one WaafiPay gateway for EVC Plus, ZAAD and Sahal', async ()
     for (const result of cancellations) assert.equal(result.status, 200);
     assert.equal((await status(unconfirmed.id)).walletPayment, 'Rejected');
     assert.equal(await (await request('/shop/checkout/wallet-payment', 'GET', buyer)).json(), null);
-    assert.equal(await stock(), 5);
+    assert.equal(await stock(), 4);
     await query('UPDATE shopping_products SET price = 0 WHERE id = ?', [productId]);
     const free = await (await submit({ ...order('ZAAD', '0631234567'), expectedTotalCents: 0 })).json();
     assert.equal(free.status, 'Pending');
     assert.equal(free.walletPayment, undefined);
     assert.equal((await orderDetails(free.id)).waafiPayment, undefined);
-    assert.equal(providerCalls, 5);
+    assert.equal(providerCalls, 6);
   } finally {
     globalThis.fetch = originalFetch;
     if (oldEncryptionSecret === undefined) delete process.env.PAYMENTS_SECRET;

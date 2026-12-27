@@ -708,8 +708,24 @@ CREATE TABLE IF NOT EXISTS shopping_wallet_payments (
   state ENUM('Processing', 'Unknown', 'Paid', 'Rejected') NOT NULL DEFAULT 'Processing',
   provider_transaction_id VARCHAR(100) CHARACTER SET ascii COLLATE ascii_bin NULL,
   created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  UNIQUE KEY uq_wallet_active_customer (active_customer_id),
+  INDEX idx_wallet_active_customer (active_customer_id),
   UNIQUE KEY uq_wallet_provider_transaction (merchant_uid, provider_transaction_id),
   CONSTRAINT fk_wallet_order FOREIGN KEY (order_id) REFERENCES shopping_orders (id),
   CONSTRAINT fk_wallet_customer FOREIGN KEY (active_customer_id) REFERENCES users (id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+SET @wallet_customer_index_sql = IF(EXISTS(
+  SELECT 1 FROM information_schema.STATISTICS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'shopping_wallet_payments' AND INDEX_NAME = 'idx_wallet_active_customer'
+), 'SELECT 1', 'ALTER TABLE shopping_wallet_payments ADD INDEX idx_wallet_active_customer (active_customer_id)');
+PREPARE wallet_customer_index_statement FROM @wallet_customer_index_sql;
+EXECUTE wallet_customer_index_statement;
+DEALLOCATE PREPARE wallet_customer_index_statement;
+
+SET @wallet_customer_unique_sql = IF(EXISTS(
+  SELECT 1 FROM information_schema.STATISTICS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'shopping_wallet_payments' AND INDEX_NAME = 'uq_wallet_active_customer'
+), 'ALTER TABLE shopping_wallet_payments DROP INDEX uq_wallet_active_customer', 'SELECT 1');
+PREPARE wallet_customer_unique_statement FROM @wallet_customer_unique_sql;
+EXECUTE wallet_customer_unique_statement;
+DEALLOCATE PREPARE wallet_customer_unique_statement;

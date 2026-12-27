@@ -64,8 +64,12 @@ export async function waafiPurchase(credentials: PaymentGatewayInput, accountNo:
     const params = body?.params;
     const state = typeof params?.state === 'string' ? params.state.toUpperCase() : '';
     const responseCode = String(body?.responseCode ?? '');
+    const errorCode = String(body?.errorCode ?? '');
+    const responseMessage = typeof body?.responseMsg === 'string' ? body.responseMsg : '';
     const details = {
       responseCode: /^\d{4}$/.test(responseCode) ? responseCode : 'unrecognized',
+      ...(/^(?:0|E\d{4,6})$/.test(errorCode) ? { errorCode } : {}),
+      ...(/^RCS_[A-Z]+(?:_[A-Z]+)*$/.test(responseMessage) && responseMessage.length <= 64 ? { responseMessage } : {}),
       state: knownStates.includes(state) ? state : 'unrecognized',
     };
     const rawId = String(params?.transactionId ?? '');
