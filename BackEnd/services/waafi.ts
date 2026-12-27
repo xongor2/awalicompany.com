@@ -8,6 +8,9 @@ export const waafiEndpoints = {
 
 type PurchaseResult = Omit<PaymentGatewayTestResult, 'gateway'>;
 const unknownMessage = 'Natiijada lama hubo. Hubi transaction-ka ka hor intaadan mar kale tijaabin.';
+const declinedStates = ['DECLINED', 'REJECTED', 'CANCELLED', 'CANCELED', 'FAILED'];
+const knownStates = ['APPROVED', 'PENDING', 'PROCESSING', ...declinedStates];
+const connectionErrorCodes = ['ENOTFOUND', 'EAI_AGAIN', 'ECONNREFUSED', 'ECONNRESET', 'ETIMEDOUT', 'UND_ERR_CONNECT_TIMEOUT', 'UND_ERR_SOCKET'];
 const walletPrefixes: Record<ShopCheckoutDetails['provider'], readonly string[]> = {
   'EVC Plus': ['61', '68', '77', '78'],
   ZAAD: ['63', '67', '73'],
@@ -26,11 +29,13 @@ export function normalizeWaafiWalletNumber(input: string, provider: ShopCheckout
 }
 
 export async function waafiPurchase(credentials: PaymentGatewayInput, accountNo: string, amount: number, referenceId: string, test = false): Promise<PurchaseResult> {
-  const unknown = (transactionId: string | null = null): PurchaseResult => ({
-    ok: false, unknown: true, state: 'UNKNOWN', message: unknownMessage, transactionId, referenceId,
-  });
+  const environment = credentials.isLive ? 'live' : 'sandbox';
+  const unknown = (reason: string, transactionId: string | null = null, details: Record<string, string | number> = {}): PurchaseResult => {
+    console.warn('[WaafiPay] Unconfirmed purchase', { environment, referenceId, reason, ...details });
+    return { ok: false, unknown: true, state: 'UNKNOWN', message: unknownMessage, transactionId, referenceId };
+  };
   try {
-    const response = await fetch(credentials.isLive ? waafiEndpoints.live : waafiEndpoints.sandbox, {
+    const response = await fetch(waafiEndpoints[environment], {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       redirect: 'error',
@@ -54,26 +59,35 @@ export async function waafiPurchase(credentials: PaymentGatewayInput, accountNo:
         },
       }),
     });
-    if (!response.ok) return unknown();
+    if (!response.ok) return unknown('http-error', null, { httpStatus: response.status });
     const body = await response.json();
     const params = body?.params;
     const state = typeof params?.state === 'string' ? params.state.toUpperCase() : '';
+    const responseCode = String(body?.responseCode ?? '');
+    const details = {
+      responseCode: /^\d{4}$/.test(responseCode) ? responseCode : 'unrecognized',
+      state: knownStates.includes(state) ? state : 'unrecognized',
+    };
     const rawId = String(params?.transactionId ?? '');
     const transactionId = /^[a-zA-Z0-9_.-]{1,100}$/.test(rawId) && rawId !== '0' ? rawId : null;
-    if (params?.referenceId != null && params.referenceId !== referenceId) return unknown(transactionId);
-    if (String(body?.responseCode) === '2001' && state === 'APPROVED') {
-      if (params.txAmount != null && Number(params.txAmount) !== amount) return unknown(transactionId);
+    if (params?.referenceId != null && params.referenceId !== referenceId) return unknown('reference-mismatch', transactionId, details);
+    if (responseCode === '2001' && state === 'APPROVED') {
+      if (params.txAmount != null && Number(params.txAmount) !== amount) return unknown('amount-mismatch', transactionId, details);
       if (!test && (!transactionId || params.referenceId !== referenceId || params.txAmount == null ||
-        (params.currency != null && params.currency !== 'USD'))) return unknown(transactionId);
+        (params.currency != null && params.currency !== 'USD'))) return unknown('incomplete-or-invalid-approval', transactionId, details);
       return { ok: true, unknown: false, state, message: 'Waa la ansixiyay.', transactionId, referenceId };
     }
-    if (['DECLINED', 'REJECTED', 'CANCELLED', 'CANCELED', 'FAILED'].includes(state) ||
-      (!test && ['5301', '5308'].includes(String(body?.responseCode)))) {
+    if (declinedStates.includes(state) || (!test && ['5301', '5308'].includes(responseCode))) {
+      console.warn('[WaafiPay] Unsuccessful purchase', { environment, referenceId, ...details });
       return { ok: false, unknown: false, state, message: 'Lacag-bixinta lama ansixin.', transactionId, referenceId };
     }
-    return unknown(transactionId);
-  } catch {
+    return unknown('unexpected-response', transactionId, details);
+  } catch (error) {
     // A network failure may happen after a charge was approved. Never retry.
-    return unknown();
+    if (error instanceof Error && error.name === 'TimeoutError') return unknown('timeout');
+    if (error instanceof SyntaxError) return unknown('invalid-json');
+    const cause = error instanceof Error ? error.cause : null;
+    const code = cause && typeof cause === 'object' && 'code' in cause ? cause.code : null;
+    return unknown('request-error', null, typeof code === 'string' && connectionErrorCodes.includes(code) ? { connectionCode: code } : {});
   }
 }

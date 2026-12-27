@@ -459,6 +459,7 @@ export interface ShoppingOrder {
 export interface ShoppingOrderDetails extends ShoppingOrder {
   customerEmail: string | null;
   checkout?: ShopCheckoutDetails;
+  waafiPayment?: { reference: string; status: ShoppingPaymentStatus };
   items: { productId: string; productName: string; quantity: number; unitPrice: number }[];
 }
 
