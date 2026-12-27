@@ -10,7 +10,9 @@ type PurchaseResult = Omit<PaymentGatewayTestResult, 'gateway'>;
 const unknownMessage = 'Natiijada lama hubo. Hubi transaction-ka ka hor intaadan mar kale tijaabin.';
 const declinedStates = ['DECLINED', 'REJECTED', 'CANCELLED', 'CANCELED', 'FAILED'];
 const knownStates = ['APPROVED', 'PENDING', 'PROCESSING', ...declinedStates];
+const rejectedResponseCodes = ['5301', '5306', '5307', '5308', '5309'];
 const connectionErrorCodes = ['ENOTFOUND', 'EAI_AGAIN', 'ECONNREFUSED', 'ECONNRESET', 'ETIMEDOUT', 'UND_ERR_CONNECT_TIMEOUT', 'UND_ERR_SOCKET'];
+const connectionNotEstablished = ['ENOTFOUND', 'EAI_AGAIN', 'ECONNREFUSED', 'UND_ERR_CONNECT_TIMEOUT'];
 const walletPrefixes: Record<ShopCheckoutDetails['provider'], readonly string[]> = {
   'EVC Plus': ['61', '68', '77', '78'],
   ZAAD: ['63', '67', '73'],
@@ -34,6 +36,7 @@ export async function waafiPurchase(credentials: PaymentGatewayInput, accountNo:
     console.warn('[WaafiPay] Unconfirmed purchase', { environment, referenceId, reason, ...details });
     return { ok: false, unknown: true, state: 'UNKNOWN', message: unknownMessage, transactionId, referenceId };
   };
+  let receivedResponse = false;
   try {
     const response = await fetch(waafiEndpoints[environment], {
       method: 'POST',
@@ -59,6 +62,7 @@ export async function waafiPurchase(credentials: PaymentGatewayInput, accountNo:
         },
       }),
     });
+    receivedResponse = true;
     if (!response.ok) return unknown('http-error', null, { httpStatus: response.status });
     const body = await response.json();
     const params = body?.params;
@@ -81,17 +85,21 @@ export async function waafiPurchase(credentials: PaymentGatewayInput, accountNo:
         (params.currency != null && params.currency !== 'USD'))) return unknown('incomplete-or-invalid-approval', transactionId, details);
       return { ok: true, unknown: false, state, message: 'Waa la ansixiyay.', transactionId, referenceId };
     }
-    if (declinedStates.includes(state) || (!test && ['5301', '5308'].includes(responseCode))) {
+    if (declinedStates.includes(state) || (!test && !state && !transactionId && rejectedResponseCodes.includes(responseCode))) {
       console.warn('[WaafiPay] Unsuccessful purchase', { environment, referenceId, ...details });
       return { ok: false, unknown: false, state, message: 'Lacag-bixinta lama ansixin.', transactionId, referenceId };
     }
     return unknown('unexpected-response', transactionId, details);
   } catch (error) {
-    // A network failure may happen after a charge was approved. Never retry.
     if (error instanceof Error && error.name === 'TimeoutError') return unknown('timeout');
     if (error instanceof SyntaxError) return unknown('invalid-json');
     const cause = error instanceof Error ? error.cause : null;
     const code = cause && typeof cause === 'object' && 'code' in cause ? cause.code : null;
+    if (!test && !receivedResponse && typeof code === 'string' && connectionNotEstablished.includes(code)) {
+      console.warn('[WaafiPay] Connection not established', { environment, referenceId, connectionCode: code });
+      return { ok: false, unknown: false, state: 'FAILED', message: 'Xiriirka lacag-bixinta lama samayn.', transactionId: null, referenceId };
+    }
+    // Transport errors after a request may leave a charge unconfirmed.
     return unknown('request-error', null, typeof code === 'string' && connectionErrorCodes.includes(code) ? { connectionCode: code } : {});
   }
 }
