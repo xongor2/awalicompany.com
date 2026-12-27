@@ -9,6 +9,7 @@ import { EmptyState } from '../../components/ui/EmptyState';
 import { Input } from '../../components/ui/Input';
 import { Modal } from '../../components/ui/Modal';
 import { Select } from '../../components/ui/Select';
+import { useAuth } from '../../context/AuthContext';
 import { api } from '../../services/api';
 import { shopOrderReference as reference } from './orderReference';
 
@@ -19,6 +20,7 @@ const blankItem = { productId: '', quantity: '1' };
 const errorMessage = (error: unknown) => error instanceof Error ? error.message : 'Something went wrong. Please try again.';
 
 export function OrdersPage() {
+  const { user } = useAuth();
   const [data, setData] = useState<ShoppingOrdersData>();
   const [loadError, setLoadError] = useState('');
   const [refresh, setRefresh] = useState(0);
@@ -31,6 +33,7 @@ export function OrdersPage() {
   const [viewingId, setViewingId] = useState('');
   const [details, setDetails] = useState<ShoppingOrderDetails>();
   const [action, setAction] = useState<Exclude<ShoppingOrderStatus, 'Pending'>>();
+  const [verifiedNotCharged, setVerifiedNotCharged] = useState(false);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -68,6 +71,7 @@ export function OrdersPage() {
     setViewingId('');
     setDetails(undefined);
     setAction(undefined);
+    setVerifiedNotCharged(false);
     setError('');
   }
 
@@ -97,6 +101,8 @@ export function OrdersPage() {
   async function viewOrder(id: string) {
     setViewingId(id);
     setDetails(undefined);
+    setAction(undefined);
+    setVerifiedNotCharged(false);
     setError('');
     setSaving(true);
     try {
@@ -111,12 +117,13 @@ export function OrdersPage() {
   }
 
   async function applyStatus() {
-    if (!details || details.waafiPayment || !action) return;
+    if (!details || !action || (details.waafiPayment && (action !== 'Cancelled' || !canCancelWaafi || !verifiedNotCharged))) return;
     setError('');
     setSaving(true);
     try {
-      setDetails(await api.updateShoppingOrderStatus(details.id, action));
+      setDetails(await api.updateShoppingOrderStatus(details.id, action, Boolean(details.waafiPayment && verifiedNotCharged)));
       setAction(undefined);
+      setVerifiedNotCharged(false);
       reload();
     } catch (error) {
       setError(errorMessage(error));
@@ -126,6 +133,7 @@ export function OrdersPage() {
     }
   }
 
+  const canCancelWaafi = user?.role === 'Admin' && details?.waafiPayment?.canCancelAfterVerification === true;
   const products = data?.products ?? [];
   const productById = new Map(products.map(product => [product.id, product]));
   const selectedIds = new Set(items.map(item => item.productId));
@@ -238,20 +246,26 @@ export function OrdersPage() {
               <p className="break-all">Reference {details.waafiPayment.reference}</p>
               {details.waafiPayment.status === 'Pending' && (
                 <>
-                  <p className="text-[#5F667A] dark:text-[#AEB4C7]">Check this reference in WaafiPay. The order will complete when payment is confirmed.</p>
+                  <p className="text-[#5F667A] dark:text-[#AEB4C7]">Check this reference in WaafiPay before taking action.</p>
                   <Button type="button" size="sm" variant="secondary" disabled={saving} onClick={() => viewOrder(details.id)}>Refresh status</Button>
                 </>
               )}
             </section>
           )}
-          {details.status === 'Pending' && !details.waafiPayment && <div className="flex flex-wrap items-center justify-end gap-2">
+          {details.status === 'Pending' && (!details.waafiPayment || canCancelWaafi) && <div className="flex flex-wrap items-center justify-end gap-2">
             {action ? <>
               <p className="mr-auto text-sm">{action === 'Cancelled' ? 'Cancel this order and return its items to stock?' : 'Mark this order as completed?'}</p>
-              <Button type="button" variant="secondary" onClick={() => setAction(undefined)} disabled={saving}>Back</Button>
-              <Button type="button" variant={action === 'Cancelled' ? 'danger' : 'accent'} onClick={applyStatus} isLoading={saving}>Confirm</Button>
+              {canCancelWaafi && <label className="flex w-full items-start gap-2 text-sm">
+                <input type="checkbox" className="mt-1 accent-[#E66606]" checked={verifiedNotCharged}
+                  onChange={event => setVerifiedNotCharged(event.target.checked)} disabled={saving} />
+                <span>I checked WaafiPay and verified that this payment failed or was cancelled and the customer was not charged.</span>
+              </label>}
+              <Button type="button" variant="secondary" onClick={() => { setAction(undefined); setVerifiedNotCharged(false); }} disabled={saving}>Back</Button>
+              <Button type="button" variant={action === 'Cancelled' ? 'danger' : 'accent'} onClick={applyStatus} isLoading={saving}
+                disabled={canCancelWaafi && !verifiedNotCharged}>Confirm</Button>
             </> : <>
               <Button type="button" variant="secondary" onClick={() => setAction('Cancelled')}>Cancel Order</Button>
-              <Button type="button" variant="accent" onClick={() => setAction('Completed')}>Mark Completed</Button>
+              {!details.waafiPayment && <Button type="button" variant="accent" onClick={() => setAction('Completed')}>Mark Completed</Button>}
             </>}
           </div>}
         </div>}

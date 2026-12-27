@@ -196,7 +196,7 @@ test('checkout uses one WaafiPay gateway for EVC Plus, ZAAD and Sahal', async ()
     const submit = (body: ReturnType<typeof order>) => request('/shop/checkout', 'POST', buyer, body);
     const status = async (id: string, token = buyer) => (await request(`/shop/checkout/wallet-payment?order=${id}`, 'GET', token)).json();
     const stock = async () => (await query<{ stock_quantity: number }[]>('SELECT stock_quantity FROM shopping_products WHERE id = ?', [productId]))[0].stock_quantity;
-    let response: 'approve' | 'reject' | 'timeout' = 'approve';
+    let response: 'approve' | 'reject' | 'timeout' | 'expired' | 'unreachable' = 'approve';
     let providerCalls = 0;
     let expectedAccount = '252611234567';
     globalThis.fetch = async (url, options) => {
@@ -210,6 +210,8 @@ test('checkout uses one WaafiPay gateway for EVC Plus, ZAAD and Sahal', async ()
       assert.equal(serviceParams.transactionInfo.amount, '0.05');
       assert.match(serviceParams.transactionInfo.description, /^AW Ali Company order /);
       if (response === 'timeout') throw new Error('simulated deadline');
+      if (response === 'expired') return Response.json({ responseCode: '5309' });
+      if (response === 'unreachable') throw new TypeError('fetch failed', { cause: { code: 'ENOTFOUND' } });
       return Response.json({ responseCode: '2001', params: {
         state: response === 'approve' ? 'APPROVED' : 'DECLINED',
         referenceId: serviceParams.transactionInfo.referenceId, txAmount: '0.05', transactionId: `mock-${providerCalls}`,
@@ -262,17 +264,44 @@ test('checkout uses one WaafiPay gateway for EVC Plus, ZAAD and Sahal', async ()
     expectedAccount = '252901234567';
     const unconfirmed = order('Sahal', '0901234567');
     assert.equal((await (await submit(unconfirmed)).json()).walletPayment, 'VerificationPending');
-    assert.deepEqual((await orderDetails(unconfirmed.id)).waafiPayment, { reference: `ORDER-${unconfirmed.id}`, status: 'Pending' });
+    assert.deepEqual((await orderDetails(unconfirmed.id)).waafiPayment, {
+      reference: `ORDER-${unconfirmed.id}`, status: 'Pending', canCancelAfterVerification: true,
+    });
     assert.equal((await request(`/shopping/orders/${unconfirmed.id}/status`, 'PUT', admin, { status: 'Completed' })).status, 409);
-    assert.equal((await (await submit(order())).json()).id, unconfirmed.id);
+    response = 'approve';
+    expectedAccount = '252611234567';
+    const newOrder = order();
+    const newPayment = await submit(newOrder);
+    assert.equal(newPayment.status, 201);
+    const newReceipt = await newPayment.json();
+    assert.equal(newReceipt.id, newOrder.id);
+    assert.equal(newReceipt.walletPayment, 'Paid');
+    assert.equal((await (await submit(unconfirmed)).json()).id, unconfirmed.id);
     assert.equal((await status(unconfirmed.id)).walletPayment, 'VerificationPending');
+    assert.equal(await stock(), 3);
+    const cancel = (id: string, verifiedNotCharged: boolean) =>
+      request(`/shopping/orders/${id}/status`, 'PUT', admin, { status: 'Cancelled', verifiedNotCharged });
+    assert.equal((await cancel(first.id, true)).status, 409);
+    assert.equal((await cancel(unconfirmed.id, false)).status, 409);
+    const cancellations = await Promise.all([cancel(unconfirmed.id, true), cancel(unconfirmed.id, true)]);
+    for (const result of cancellations) assert.equal(result.status, 200);
+    assert.equal((await status(unconfirmed.id)).walletPayment, 'Rejected');
+    assert.equal(await (await request('/shop/checkout/wallet-payment', 'GET', buyer)).json(), null);
     assert.equal(await stock(), 4);
+    for (const failure of ['expired', 'unreachable'] as const) {
+      response = failure;
+      const failedOrder = order();
+      const receipt = await (await submit(failedOrder)).json();
+      assert.equal(receipt.status, 'Cancelled');
+      assert.equal(receipt.walletPayment, 'Rejected');
+      assert.equal(await stock(), 4);
+    }
     await query('UPDATE shopping_products SET price = 0 WHERE id = ?', [productId]);
     const free = await (await submit({ ...order('ZAAD', '0631234567'), expectedTotalCents: 0 })).json();
     assert.equal(free.status, 'Pending');
     assert.equal(free.walletPayment, undefined);
     assert.equal((await orderDetails(free.id)).waafiPayment, undefined);
-    assert.equal(providerCalls, 5);
+    assert.equal(providerCalls, 8);
   } finally {
     globalThis.fetch = originalFetch;
     if (oldEncryptionSecret === undefined) delete process.env.PAYMENTS_SECRET;

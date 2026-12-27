@@ -87,8 +87,8 @@ async function transaction<T>(operation: (connection: PoolConnection) => Promise
 }
 
 async function getDetails(id: string): Promise<ShoppingOrderDetails | null> {
-  const [row] = await query<(OrderRow & { wallet_order_id: string | null })[]>(`
-    SELECT orders.*, payment.order_id AS wallet_order_id
+  const [row] = await query<(OrderRow & { wallet_state: WalletPaymentRow['state'] | null })[]>(`
+    SELECT orders.*, payment.state AS wallet_state
     FROM shopping_orders orders LEFT JOIN shopping_wallet_payments payment ON payment.order_id = orders.id
     WHERE orders.id = ?`, [id]);
   if (!row) return null;
@@ -97,7 +97,11 @@ async function getDetails(id: string): Promise<ShoppingOrderDetails | null> {
     ...toOrder(row),
     customerEmail: row.customer_email,
     checkout: typeof row.checkout_details === 'string' ? JSON.parse(row.checkout_details) : row.checkout_details ?? undefined,
-    ...(row.wallet_order_id ? { waafiPayment: { reference: `ORDER-${row.id}`, status: row.payment_status ?? 'Pending' } } : {}),
+    ...(row.wallet_state ? { waafiPayment: {
+      reference: `ORDER-${row.id}`,
+      status: row.payment_status ?? 'Pending',
+      canCancelAfterVerification: row.wallet_state === 'Unknown' && row.status === 'Pending' && row.payment_status !== 'Paid',
+    } } : {}),
     items: items.map(item => ({
       productId: item.product_id, productName: item.product_name, unitPrice: Number(item.unit_price), quantity: item.quantity,
     })),
@@ -122,7 +126,8 @@ export const shoppingOrders = {
     const [row] = await query<(RowDataPacket & { id: string; status: ShoppingOrderStatus; total: string; state: WalletPaymentRow['state']; elapsed: number })[]>(
       `SELECT orders.id, orders.status, orders.total, payment.state, TIMESTAMPDIFF(SECOND, payment.created_at, NOW(3)) AS elapsed
       FROM shopping_wallet_payments payment JOIN shopping_orders orders ON orders.id = payment.order_id
-      WHERE orders.created_by_user_id = ? AND ${id ? 'payment.order_id = ?' : 'payment.active_customer_id = ?'}`, [userId, id ?? userId]);
+      WHERE orders.created_by_user_id = ? AND ${id ? 'payment.order_id = ?' : 'payment.active_customer_id = ?'}
+      ORDER BY payment.created_at DESC, payment.order_id DESC LIMIT 1`, [userId, id ?? userId]);
     if (!row) return null;
     const walletPayment = row.state === 'Processing' ? (row.elapsed < 65 ? 'AwaitingApproval' : 'VerificationPending')
       : row.state === 'Unknown' ? 'VerificationPending' : row.state;
@@ -244,9 +249,6 @@ export const shoppingOrders = {
     } catch (error) {
       if (typeof error !== 'object' || error === null || !('code' in error) || error.code !== 'ER_DUP_ENTRY') throw error;
       const [existing] = await query<OrderRow[]>('SELECT * FROM shopping_orders WHERE id = ? AND created_by_user_id = ?', [input.id, userId]);
-      if (!existing && checkout?.waafiMerchantUid && await shoppingOrders.getWalletCheckout(userId)) {
-        throw new ShoppingOrderError('You already have a mobile money payment awaiting verification. Check that payment before placing another order.');
-      }
       const saved = existing && await getDetails(input.id);
       const submitted = new Map(input.items.map(item => [item.productId, item.quantity]));
       if (!saved || saved.customerName !== input.customerName || saved.customerEmail !== input.customerEmail || saved.items.length !== submitted.size ||
@@ -262,13 +264,22 @@ export const shoppingOrders = {
     return { order: (await getDetails(input.id))!, created: true };
   },
 
-  async setStatus(id: string, status: Exclude<ShoppingOrderStatus, 'Pending'>): Promise<ShoppingOrderDetails | null> {
+  async setStatus(id: string, status: Exclude<ShoppingOrderStatus, 'Pending'>, verifiedNotCharged = false): Promise<ShoppingOrderDetails | null> {
     const found = await transaction(async connection => {
       const [[order]] = await connection.execute<OrderRow[]>('SELECT * FROM shopping_orders WHERE id = ? FOR UPDATE', [id]);
       if (!order) return false;
       if (order.status === status) return true;
       if (order.status !== 'Pending') throw new ShoppingOrderError('Only pending orders can change status.');
-      await checkManualChange(connection, id);
+      const [[payment]] = await connection.execute<WalletPaymentRow[]>('SELECT state FROM shopping_wallet_payments WHERE order_id = ? FOR UPDATE', [id]);
+      if (payment) {
+        if (status !== 'Cancelled' || payment.state !== 'Unknown' || order.payment_status === 'Paid' || !verifiedNotCharged) {
+          throw new ShoppingOrderError('Check the transaction in WaafiPay. Only an Admin can cancel an unconfirmed payment after verifying it was unsuccessful.');
+        }
+        await restoreOrderStock(connection, id);
+        await connection.execute("UPDATE shopping_wallet_payments SET state = 'Rejected', active_customer_id = NULL WHERE order_id = ?", [id]);
+        await connection.execute("UPDATE shopping_orders SET status = 'Cancelled', payment_status = 'Rejected' WHERE id = ?", [id]);
+        return true;
+      }
 
       if (status === 'Cancelled') {
         await restoreOrderStock(connection, id);

@@ -22,7 +22,7 @@ function savedPayment(key: string, value?: string | null) {
     if (value === undefined) return localStorage.getItem(key);
     if (value === null) localStorage.removeItem(key);
     else localStorage.setItem(key, value);
-  } catch { /* The active payment can still be recovered from the server. */ }
+  } catch { /* Checkout still works when local storage is unavailable. */ }
   return null;
 }
 
@@ -64,7 +64,7 @@ export function ShopCheckoutPage({ shopCart, onBackToCart, onSignIn }: ShopCheck
     setCheckingPayment(true);
     void (async () => {
       try {
-        const found = (id ? await api.getWalletCheckout(id, controller.signal) : null) ?? await api.getWalletCheckout(undefined, controller.signal);
+        const found = id ? await api.getWalletCheckout(id, controller.signal) : null;
         if (!controller.signal.aborted && found) setReceipt(found);
       } catch {
         if (!controller.signal.aborted) setError('Payment status could not be checked. Reload the page before trying again.');
@@ -82,7 +82,7 @@ export function ShopCheckoutPage({ shopCart, onBackToCart, onSignIn }: ShopCheck
     async function poll() {
       try {
         const result = await api.getWalletCheckout(orderId!, controller.signal);
-        if (!controller.signal.aborted && result) setReceipt(result);
+        if (!controller.signal.aborted && result) setReceipt(current => current?.id === result.id ? result : current);
       } catch { /* Keep the last known state until the next status check. */ }
       if (!controller.signal.aborted) timer = setTimeout(poll, 5_000);
     }
@@ -131,15 +131,12 @@ export function ShopCheckoutPage({ shopCart, onBackToCart, onSignIn }: ShopCheck
     try {
       const order = await api.placeShopOrder({ id, ...draft });
       setReceipt(order);
-      if (order.walletPayment) {
-        if (order.id !== id) savedPayment(storageKey, JSON.stringify({ id: order.id }));
-      } else removeOrderedItems(draft.items);
+      if (!order.walletPayment) removeOrderedItems(draft.items);
     } catch (failure) {
       if (requiresPayment) {
         try {
-          const existing = await api.getWalletCheckout(id) ?? await api.getWalletCheckout();
+          const existing = await api.getWalletCheckout(id);
           if (existing) {
-            if (existing.id !== id) savedPayment(storageKey, JSON.stringify({ id: existing.id }));
             setReceipt(existing);
             return;
           }
@@ -152,9 +149,16 @@ export function ShopCheckoutPage({ shopCart, onBackToCart, onSignIn }: ShopCheck
     }
   }
 
+  function startNewOrder() {
+    request.current = null;
+    if (readPayment(storageKey)?.id === receipt?.id) savedPayment(storageKey, null);
+    setReceipt(null);
+    retry();
+  }
+
   return (
     <section className="mx-auto max-w-[1240px] px-4 py-10 sm:px-8 sm:py-14 lg:px-12">
-      <Button type="button" variant="ghost" className="-ms-3 mb-4" disabled={placing || awaitingPayment}
+      <Button type="button" variant="ghost" className="-ms-3 mb-4" disabled={placing}
         leftIcon={<ArrowLeft aria-hidden="true" className="size-4 rtl:rotate-180" />} onClick={onBackToCart}>
         Back to cart
       </Button>
@@ -171,19 +175,20 @@ export function ShopCheckoutPage({ shopCart, onBackToCart, onSignIn }: ShopCheck
           <h2 className="font-heading text-2xl font-bold">{receipt.walletPayment === 'Paid' ? 'Payment confirmed' : receipt.walletPayment === 'Rejected' ? 'Payment unsuccessful' : awaitingPayment ? 'Waiting for payment confirmation' : 'Order placed'}</h2>
           <p className="mt-2">Order #{receipt.id.slice(0, 8).toUpperCase()} · {formatPrice.format(receipt.total)}</p>
           <p className="mt-2 text-sm text-[#5F667A] dark:text-[#AEB4C7]">
-            {receipt.walletPayment === 'AwaitingApproval' ? 'Approve the AW Ali Company payment request on your phone. This page will update automatically.'
-              : receipt.walletPayment === 'VerificationPending' ? 'WaafiPay has not confirmed the result yet. Check your mobile wallet messages and wait for confirmation before trying again.'
-              : receipt.walletPayment === 'Rejected' ? 'WaafiPay reported an unsuccessful payment. Your order was cancelled and you can try again.'
+            {receipt.walletPayment === 'AwaitingApproval' ? 'Open the payment prompt from your mobile money provider on your phone. Check the amount and enter your wallet PIN there to approve the payment.'
+              : receipt.walletPayment === 'VerificationPending' ? 'We’re still waiting for this payment result. Check your mobile wallet for a payment prompt or debit.'
+              : receipt.walletPayment === 'Rejected' ? 'Your payment was unsuccessful and the order was cancelled. You can try again.'
               : receipt.walletPayment === 'Paid' ? 'Your order is completed. A receipt will be sent to your email.'
               : receipt.status === 'Pending' ? 'Payment pending. You have not been charged.' : `Order status: ${receipt.status}.`}
           </p>
           {receipt.walletPayment === 'VerificationPending' && <p className="mt-3 break-all text-xs text-[#5F667A] dark:text-[#AEB4C7]">WaafiPay reference: ORDER-{receipt.id}</p>}
-          {receipt.walletPayment === 'Rejected' && <Button className="mt-4" variant="secondary" onClick={() => {
-            request.current = null;
-            savedPayment(storageKey, null);
-            setReceipt(null);
-            retry();
-          }}>Return to checkout</Button>}
+          {awaitingPayment && (
+            <div className="mt-4 space-y-2">
+              <p className="text-sm text-[#5F667A] dark:text-[#AEB4C7]">A new order will request a separate payment. This order will still be pending.</p>
+              <Button type="button" variant="secondary" onClick={startNewOrder}>Start new order</Button>
+            </div>
+          )}
+          {receipt.walletPayment === 'Rejected' && <Button type="button" className="mt-4" variant="secondary" onClick={startNewOrder}>Return to checkout</Button>}
         </div>
       ) : cart.size === 0 ? (
         <p role="status" className={`${cardClass} mt-7`}>Your cart is empty.</p>
@@ -229,7 +234,7 @@ export function ShopCheckoutPage({ shopCart, onBackToCart, onSignIn }: ShopCheck
               </fieldset>
               <p className="mt-4 rounded-lg border border-[#E2E6EF] p-3 text-sm leading-relaxed text-[#5F667A] dark:border-[#343B6A] dark:text-[#AEB4C7]">
                 {requiresPayment
-                  ? `After placing the order, approve the ${billing.provider} payment request from AW Ali Company on your phone.`
+                  ? `When the ${billing.provider} payment prompt appears on your phone, check the amount and enter your ${billing.provider} PIN there to approve the payment.`
                   : 'Your order will be saved as pending payment. No money is collected at checkout.'}
               </p>
             </section>
