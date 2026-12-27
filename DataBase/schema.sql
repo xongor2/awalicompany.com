@@ -700,3 +700,16 @@ CREATE TABLE IF NOT EXISTS payment_gateways (
   updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
   PRIMARY KEY (business_id, provider)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS shopping_wallet_payments (
+  order_id VARCHAR(64) PRIMARY KEY,
+  active_customer_id VARCHAR(64) NULL,
+  merchant_uid VARCHAR(15) NOT NULL,
+  state ENUM('Processing', 'Unknown', 'Paid', 'Rejected') NOT NULL DEFAULT 'Processing',
+  provider_transaction_id VARCHAR(100) CHARACTER SET ascii COLLATE ascii_bin NULL,
+  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  UNIQUE KEY uq_wallet_active_customer (active_customer_id),
+  UNIQUE KEY uq_wallet_provider_transaction (merchant_uid, provider_transaction_id),
+  CONSTRAINT fk_wallet_order FOREIGN KEY (order_id) REFERENCES shopping_orders (id),
+  CONSTRAINT fk_wallet_customer FOREIGN KEY (active_customer_id) REFERENCES users (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

@@ -1,7 +1,7 @@
 import { User, Property, PropertyLocationCategory, PropertyLocationKind, Service, EducationOpportunity, HealthSpecialty, Quotation, QuickPopup, QuickPopupDisplayPage, QuickPopupStatus, BlogPost, DashboardStats, Agency, Customer, Commission, CommissionService, AgencyPayment, RoleDefinition } from '../types';
 import { SAMPLE_AGENCIES } from '../data/sampleAgencies';
 import type { PublicShopCatalog, ShoppingCatalog, ShoppingProduct, ShoppingProductCategory, ShoppingProductInput } from '../../../DataBase/models.ts';
-import type { ShopCheckoutInput, ShoppingBillingTransaction, ShoppingOrder, ShoppingOrderDetails, ShoppingOrderInput, ShoppingOrderNotifications, ShoppingOrdersData, ShoppingOrderStatus, ShoppingPaymentStatus } from '../../../DataBase/models.ts';
+import type { ShopCheckoutInput, ShopCheckoutReceipt, ShoppingBillingTransaction, ShoppingOrder, ShoppingOrderDetails, ShoppingOrderInput, ShoppingOrderNotifications, ShoppingOrdersData, ShoppingOrderStatus, ShoppingPaymentStatus } from '../../../DataBase/models.ts';
 import type { PaymentGateway, PaymentGatewayInput, PaymentGatewaySettings, PaymentGatewayTestResult } from '../../../DataBase/models.ts';
 import type { HealthRecord, HealthRecordInput } from '../../../DataBase/models.ts';
 import type { ConsultingRecord, ConsultingRecordInput } from '../../../DataBase/models.ts';
@@ -126,7 +126,11 @@ export const api = {
     return handleResponse(res);
   },
 
-  async placeShopOrder(input: ShopCheckoutInput): Promise<Pick<ShoppingOrder, 'id' | 'status' | 'total'>> {
+  async getWalletCheckout(order?: string, signal?: AbortSignal): Promise<ShopCheckoutReceipt | null> {
+    const params = order ? `?${new URLSearchParams({ order })}` : '';
+    return handleResponse(await fetch(`${API_BASE}/shop/checkout/wallet-payment${params}`, { headers: getAuthHeaders(), signal }));
+  },
+  async placeShopOrder(input: ShopCheckoutInput): Promise<ShopCheckoutReceipt> {
     const res = await fetch(`${API_BASE}/shop/checkout`, {
       method: 'POST', headers: getAuthHeaders(), body: JSON.stringify(input),
     });

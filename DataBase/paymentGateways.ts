@@ -40,6 +40,11 @@ export async function getPaymentGateway(businessId: string): Promise<PaymentGate
   return publicGateway(row);
 }
 
+export async function getLivePaymentCredentials(businessId: string) {
+  const [row] = await query<GatewayRow[]>(`${selectGateway} AND is_live = TRUE`, scopeParams(businessId));
+  return row ? { merchantUid: row.merchant_uid, apiUserId: row.api_user_id, encryptedApiKey: row.encrypted_api_key } : null;
+}
+
 export class GatewayBusyError extends Error {}
 
 // Serialize tests and credential changes across server instances. Never hold a
