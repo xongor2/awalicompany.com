@@ -42,7 +42,7 @@ export function BillingPage({ canRecordStatus }: { canRecordStatus: boolean }) {
 
   const searchTerm = search.trim().replace(/^#/, '').toLowerCase();
   const shown = transactions?.filter(transaction => (
-    (!statusFilter || transaction.status === statusFilter) && transaction.id.toLowerCase().includes(searchTerm)
+    (!statusFilter || transaction.status === statusFilter) && (transaction.waafiReference ?? transaction.id).toLowerCase().includes(searchTerm)
   ));
 
   async function saveStatus() {
@@ -99,10 +99,13 @@ export function BillingPage({ canRecordStatus }: { canRecordStatus: boolean }) {
                 <tbody className="divide-y divide-[#D9DDE8] dark:divide-[#252B5C]">
                   {shown.map(transaction => (
                     <tr key={transaction.id}>
-                      <th scope="row" className={`${cellClass} text-start font-semibold`}>{shopOrderReference(transaction.id)}</th>
+                      <th scope="row" className={`${cellClass} text-start font-semibold`}>
+                        {shopOrderReference(transaction.id)}
+                        {transaction.waafiReference && <p className="mt-1 text-xs font-normal text-[#5F667A] dark:text-[#AEB4C7]" title={transaction.waafiReference}>WaafiPay · {transaction.waafiReference}</p>}
+                      </th>
                       <td className={cellClass}><time dateTime={transaction.date}>{dateFormat.format(new Date(transaction.date))}</time></td>
                       <td className={cellClass}>
-                        {canRecordStatus ? (
+                        {canRecordStatus && !transaction.waafiReference ? (
                           <button type="button" className="rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF7817]"
                             aria-label={`Change payment status for ${shopOrderReference(transaction.id)} (${transaction.status})`}
                             onClick={() => { setEditing(transaction); setDraftStatus(transaction.status); }}>

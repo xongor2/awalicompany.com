@@ -21,6 +21,7 @@ import { customerRouter } from './routes/customerRoutes.ts';
 import { commissionRouter } from './routes/commissionRoutes.ts';
 import { paymentRouter } from './routes/paymentRoutes.ts';
 import { paymentGatewayRouter } from './routes/paymentGatewayRoutes.ts';
+import { waafiWebhookRouter } from './routes/waafiWebhookRoutes.ts';
 import { publicShopRouter, shoppingProductRouter } from './routes/shoppingProductRoutes.ts';
 import { shopCheckoutRouter, shoppingOrderActivityRouter, shoppingOrderRouter } from './routes/shoppingOrderRoutes.ts';
 import { testMySQLConnection } from '../DataBase/mysql.ts';
@@ -29,6 +30,7 @@ export function createExpressApp() {
   const app = express();
 
   // Middleware
+  app.use('/api/shop/waafipay/webhook', waafiWebhookRouter);
   app.use(express.json({ limit: '15mb' }));
   app.use(express.urlencoded({ extended: true, limit: '15mb' }));
 

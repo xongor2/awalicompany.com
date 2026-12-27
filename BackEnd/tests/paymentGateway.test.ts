@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { randomBytes } from 'node:crypto';
+import { createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import test from 'node:test';
 import { createExpressApp } from '../app.ts';
@@ -153,6 +153,144 @@ test('Hormuud settings and mocked purchase lifecycle', async () => {
     globalThis.fetch = originalFetch;
     if (oldSecret === undefined) delete process.env.PAYMENTS_SECRET;
     else process.env.PAYMENTS_SECRET = oldSecret;
+    await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+    await closeMySQLPool();
+  }
+});
+
+test('checkout uses one WaafiPay gateway for EVC Plus, ZAAD and Sahal', async () => {
+  assert.equal(dbConfig.host, '127.0.0.1');
+  assert.match(dbConfig.database, /^awali_gateway_test(?:_[a-z0-9]+)?$/);
+  const originalFetch = globalThis.fetch;
+  const oldEncryptionSecret = process.env.PAYMENTS_SECRET;
+  const oldWebhookSecret = process.env.WAAFIPAY_WEBHOOK_SECRET;
+  process.env.PAYMENTS_SECRET = randomBytes(32).toString('hex');
+  const webhookSecret = randomBytes(32).toString('hex');
+  process.env.WAAFIPAY_WEBHOOK_SECRET = webhookSecret;
+  const server = createExpressApp().listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const address = server.address();
+  assert.ok(address && typeof address !== 'string');
+  const base = `http://127.0.0.1:${address.port}/api`;
+
+  try {
+    await initializeDatabase();
+    for (const [id, role] of [['wallet-admin', 'Admin'], ['wallet-buyer', 'Customer'], ['wallet-other', 'Customer']]) {
+      await query('INSERT INTO users (id, name, email, password_hash, password_salt, role, status) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        [id, id, `${id}@example.invalid`, 'mock', 'mock', role, 'Active']);
+    }
+    const admin = await db.createSession('wallet-admin');
+    const buyer = await db.createSession('wallet-buyer');
+    const other = await db.createSession('wallet-other');
+    const request = (path: string, method: string, token: string, body?: unknown) => originalFetch(base + path, {
+      method, headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const merchant = { merchantUid: 'M1234567', apiUserId: '1234567', apiKey: 'checkout-mock-api-key-1234567', isLive: true };
+    assert.equal((await request('/payment-gateway', 'PUT', admin, merchant)).status, 200);
+    const categoryId = randomUUID(), productId = randomUUID();
+    await query('INSERT INTO shopping_product_categories (id, name) VALUES (?, ?)', [categoryId, 'Wallet checkout test']);
+    await query('INSERT INTO shopping_products (id, category_id, name, description, price, stock_quantity) VALUES (?, ?, ?, ?, ?, ?)',
+      [productId, categoryId, 'Test product', '', '0.05', 8]);
+    const order = (provider = 'EVC Plus', phone = '0611234567') => ({
+      id: randomUUID(), customerName: 'Test Buyer', items: [{ productId, quantity: 1 }], expectedTotalCents: 5,
+      billing: { country: 'Somalia', city: 'Mogadishu', provider, phone },
+    });
+    const submit = (body: ReturnType<typeof order>) => request('/shop/checkout', 'POST', buyer, body);
+    const status = async (id: string, token = buyer) => (await request(`/shop/checkout/wallet-payment?order=${id}`, 'GET', token)).json();
+    const stock = async () => (await query<{ stock_quantity: number }[]>('SELECT stock_quantity FROM shopping_products WHERE id = ?', [productId]))[0].stock_quantity;
+    let response: 'approve' | 'reject' | 'timeout' = 'approve';
+    let providerCalls = 0;
+    let expectedAccount = '252611234567';
+    globalThis.fetch = async (url, options) => {
+      assert.equal(url, waafiEndpoints.live);
+      providerCalls++;
+      const { serviceName, serviceParams } = JSON.parse(String(options?.body));
+      assert.equal(serviceName, 'API_PURCHASE');
+      assert.equal(serviceParams.paymentMethod, 'MWALLET_ACCOUNT');
+      assert.equal(serviceParams.payerInfo.accountNo, expectedAccount);
+      assert.equal(serviceParams.apiKey, merchant.apiKey);
+      assert.equal(serviceParams.transactionInfo.amount, '0.05');
+      assert.match(serviceParams.transactionInfo.description, /^AW Ali Company order /);
+      if (response === 'timeout') throw new Error('simulated deadline');
+      return Response.json({ responseCode: '2001', params: {
+        state: response === 'approve' ? 'APPROVED' : 'DECLINED',
+        referenceId: serviceParams.transactionInfo.referenceId, txAmount: '0.05', transactionId: `mock-${providerCalls}`,
+      } });
+    };
+    const changedPrice = { ...order(), expectedTotalCents: 6 };
+    assert.equal((await submit(changedPrice)).status, 409);
+    assert.equal((await submit(order('ZAAD'))).status, 400);
+    assert.equal(providerCalls, 0);
+    const first = order();
+    const results = await Promise.all([submit(first), submit(first)]);
+    for (const result of results) assert.ok(result.ok);
+    assert.equal(providerCalls, 1);
+    assert.equal((await status(first.id)).status, 'Completed');
+    assert.equal((await status(first.id)).walletPayment, 'Paid');
+    assert.equal(await status(first.id, other), null);
+    assert.equal(await stock(), 7);
+    const billing = await (await request('/shopping/billing', 'GET', admin)).json();
+    assert.ok(billing.some((record: { id: string; status: string; waafiReference?: string }) =>
+      record.id === first.id && record.status === 'Paid' && record.waafiReference === `ORDER-${first.id}`));
+    assert.equal((await request(`/shopping/billing/${first.id}/status`, 'PUT', admin, { status: 'Rejected' })).status, 409);
+
+    response = 'reject';
+    expectedAccount = '252631234567';
+    const declined = order('ZAAD', '+252 63 123 4567');
+    assert.equal((await (await submit(declined)).json()).walletPayment, 'Rejected');
+    assert.equal((await status(declined.id)).status, 'Cancelled');
+    assert.equal(await stock(), 7);
+
+    response = 'timeout';
+    expectedAccount = '252901234567';
+    const late = order('Sahal', '0901234567');
+    assert.equal((await (await submit(late)).json()).walletPayment, 'VerificationPending');
+    assert.equal((await (await submit(order())).json()).id, late.id);
+    assert.equal(providerCalls, 3);
+    const callback = async (amount: number, validSignature: boolean) => {
+      const body = JSON.stringify({ event: 'authorization', merchant_uid: merchant.merchantUid,
+        payment: { amount, currency: 'USD', status: 'APPROVED', transaction_id: 'mock-late', reference_id: `ORDER-${late.id}` } });
+      const timestamp = String(Math.floor(Date.now() / 1000)), eventId = '123';
+      const signature = createHmac('sha256', webhookSecret).update(`${timestamp}.${eventId}.${body}`).digest('hex');
+      return originalFetch(`${base}/shop/waafipay/webhook`, { method: 'POST', body, headers: {
+        'Content-Type': 'application/json', 'X-Webhook-Timestamp': timestamp, 'X-Webhook-Event-Id': eventId,
+        'X-Webhook-Signature': validSignature ? signature : '0'.repeat(64),
+      } });
+    };
+    assert.equal((await callback(0.05, false)).status, 401);
+    assert.equal((await callback(0.04, true)).status, 200);
+    assert.equal((await status(late.id)).walletPayment, 'VerificationPending');
+    assert.equal((await callback(0.05, true)).status, 200);
+    assert.equal((await callback(0.05, true)).status, 200);
+    assert.equal((await status(late.id)).walletPayment, 'Paid');
+    assert.equal(await stock(), 6);
+    const queued = await query<{ order_status: string }[]>('SELECT order_status FROM shopping_order_emails WHERE order_id = ?', [late.id]);
+    assert.deepEqual(queued.map(row => row.order_status), ['Paid']);
+    response = 'approve';
+    for (const [provider, phone, normalized] of [
+      ['ZAAD', '631234567', '252631234567'],
+      ['Sahal', '252901234567', '252901234567'],
+    ]) {
+      expectedAccount = normalized;
+      const checkout = await submit(order(provider, phone));
+      assert.equal(checkout.status, 201);
+      const receipt = await checkout.json();
+      assert.equal(receipt.status, 'Completed');
+      assert.equal(receipt.walletPayment, 'Paid');
+    }
+    assert.equal(await stock(), 4);
+    await query('UPDATE shopping_products SET price = 0 WHERE id = ?', [productId]);
+    const free = await (await submit({ ...order('ZAAD', '0631234567'), expectedTotalCents: 0 })).json();
+    assert.equal(free.status, 'Pending');
+    assert.equal(free.walletPayment, undefined);
+    assert.equal(providerCalls, 5);
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (oldEncryptionSecret === undefined) delete process.env.PAYMENTS_SECRET;
+    else process.env.PAYMENTS_SECRET = oldEncryptionSecret;
+    if (oldWebhookSecret === undefined) delete process.env.WAAFIPAY_WEBHOOK_SECRET;
+    else process.env.WAAFIPAY_WEBHOOK_SECRET = oldWebhookSecret;
     await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
     await closeMySQLPool();
   }

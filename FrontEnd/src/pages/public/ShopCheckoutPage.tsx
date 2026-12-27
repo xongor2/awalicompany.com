@@ -1,6 +1,6 @@
-import { useRef, useState, type FormEvent } from 'react';
-import { ArrowLeft, CheckCircle2 } from 'lucide-react';
-import { mobileMoneyProviders, type ShopCheckoutDetails, type ShopCheckoutInput, type ShoppingOrder } from '../../../../DataBase/models.ts';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { AlertCircle, ArrowLeft, CheckCircle2, Clock } from 'lucide-react';
+import { mobileMoneyProviders, type ShopCheckoutDetails, type ShopCheckoutInput, type ShopCheckoutReceipt } from '../../../../DataBase/models.ts';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { useAuth } from '../../context/AuthContext';
@@ -17,6 +17,19 @@ interface ShopCheckoutPageProps {
 
 const cardClass = 'rounded-2xl border border-[#E2E6EF] bg-white p-5 dark:border-[#202754] dark:bg-[#101537] sm:p-6';
 
+function savedPayment(key: string, value?: string | null) {
+  try {
+    if (value === undefined) return localStorage.getItem(key);
+    if (value === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, value);
+  } catch { /* The active payment can still be recovered from the server. */ }
+  return null;
+}
+
+function readPayment(key: string): { id: string; items?: ShopCheckoutInput['items'] } | null {
+  try { return JSON.parse(savedPayment(key) ?? 'null'); } catch { return null; }
+}
+
 export function ShopCheckoutPage({ shopCart, onBackToCart, onSignIn }: ShopCheckoutPageProps) {
   const { user } = useAuth();
   const { language } = useLanguage();
@@ -28,20 +41,67 @@ export function ShopCheckoutPage({ shopCart, onBackToCart, onSignIn }: ShopCheck
   });
   const [placing, setPlacing] = useState(false);
   const [error, setError] = useState('');
-  const [receipt, setReceipt] = useState<Pick<ShoppingOrder, 'id' | 'status' | 'total'> | null>(null);
-  const request = useRef<{ key: string; id: string } | null>(null);
+  const [receipt, setReceipt] = useState<ShopCheckoutReceipt | null>(null);
+  const [checkingPayment, setCheckingPayment] = useState(Boolean(user));
+  const request = useRef<{ key: string; id: string; items: ShopCheckoutInput['items'] } | null>(null);
   const submitting = useRef(false);
+  const storageKey = `aw_ali_wallet_payment:${user?.id ?? ''}`;
+  const awaitingPayment = receipt?.walletPayment === 'AwaitingApproval' || receipt?.walletPayment === 'VerificationPending';
+  const orderId = awaitingPayment ? receipt?.id : null;
   const formatPrice = new Intl.NumberFormat(language, { style: 'currency', currency: 'USD', currencyDisplay: 'narrowSymbol' });
   const catalog = new Map(state.status === 'ready' ? state.catalog.products.map(product => [product.id, product]) : []);
   const items = [...cart].map(([productId, quantity]) => ({ productId, quantity, product: catalog.get(productId) }));
   const hasUnavailableItems = items.some(({ product, quantity }) => !product || quantity > product.availableQuantity);
   const totalCents = items.reduce((total, { product, quantity }) =>
     total + (product ? Math.round(product.price * 100) * Math.min(quantity, product.availableQuantity) : 0), 0);
+  const requiresPayment = totalCents > 0;
   const canPlace = state.status === 'ready' && !hasUnavailableItems && items.length > 0 && items.length <= 50;
+
+  useEffect(() => {
+    if (!user?.id) { setCheckingPayment(false); return; }
+    const controller = new AbortController();
+    const id = readPayment(storageKey)?.id;
+    setCheckingPayment(true);
+    void (async () => {
+      try {
+        const found = (id ? await api.getWalletCheckout(id, controller.signal) : null) ?? await api.getWalletCheckout(undefined, controller.signal);
+        if (!controller.signal.aborted && found) setReceipt(found);
+      } catch {
+        if (!controller.signal.aborted) setError('Payment status could not be checked. Reload the page before trying again.');
+        return;
+      }
+      if (!controller.signal.aborted) setCheckingPayment(false);
+    })();
+    return () => controller.abort();
+  }, [storageKey, user?.id]);
+
+  useEffect(() => {
+    if (!orderId) return;
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout>;
+    async function poll() {
+      try {
+        const result = await api.getWalletCheckout(orderId!, controller.signal);
+        if (!controller.signal.aborted && result) setReceipt(result);
+      } catch { /* Keep the last known state until the next status check. */ }
+      if (!controller.signal.aborted) timer = setTimeout(poll, 5_000);
+    }
+    timer = setTimeout(poll, 5_000);
+    return () => { controller.abort(); clearTimeout(timer); };
+  }, [orderId]);
+
+  useEffect(() => {
+    if (receipt?.walletPayment !== 'Paid') return;
+    const saved = readPayment(storageKey);
+    const orderedItems = request.current?.id === receipt.id ? request.current.items : saved?.id === receipt.id ? saved.items : undefined;
+    if (request.current?.id === receipt.id) request.current = null;
+    if (saved?.id === receipt.id) savedPayment(storageKey, null);
+    if (orderedItems) removeOrderedItems(orderedItems);
+  }, [receipt, removeOrderedItems, storageKey]);
 
   async function placeOrder(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!user || !canPlace || submitting.current) return;
+    if (!user || !canPlace || checkingPayment || submitting.current) return;
     const phone = billing.phone.trim();
     const phoneLength = phone.replace(/\D/g, '').length;
     if (!customerName.trim() || !billing.country.trim() || !billing.city.trim()) {
@@ -59,15 +119,32 @@ export function ShopCheckoutPage({ shopCart, onBackToCart, onSignIn }: ShopCheck
       expectedTotalCents: totalCents,
     };
     const key = JSON.stringify(draft);
-    if (request.current?.key !== key) request.current = { key, id: crypto.randomUUID() };
+    const previousPayment = requiresPayment ? readPayment(storageKey) : null;
+    if (request.current?.key !== key) {
+      request.current = { key, id: previousPayment?.id ?? crypto.randomUUID(), items: previousPayment?.items ?? draft.items };
+    }
+    const id = request.current.id;
+    if (requiresPayment && previousPayment?.id !== id) savedPayment(storageKey, JSON.stringify({ id, items: draft.items }));
     submitting.current = true;
     setPlacing(true);
     setError('');
     try {
-      const order = await api.placeShopOrder({ id: request.current.id, ...draft });
+      const order = await api.placeShopOrder({ id, ...draft });
       setReceipt(order);
-      removeOrderedItems(draft.items);
+      if (order.walletPayment) {
+        if (order.id !== id) savedPayment(storageKey, JSON.stringify({ id: order.id }));
+      } else removeOrderedItems(draft.items);
     } catch (failure) {
+      if (requiresPayment) {
+        try {
+          const existing = await api.getWalletCheckout(id) ?? await api.getWalletCheckout();
+          if (existing) {
+            if (existing.id !== id) savedPayment(storageKey, JSON.stringify({ id: existing.id }));
+            setReceipt(existing);
+            return;
+          }
+        } catch { /* Keep the same reference for any retry. */ }
+      }
       setError(failure instanceof Error ? failure.message : 'The order could not be placed. Try again.');
     } finally {
       submitting.current = false;
@@ -77,7 +154,7 @@ export function ShopCheckoutPage({ shopCart, onBackToCart, onSignIn }: ShopCheck
 
   return (
     <section className="mx-auto max-w-[1240px] px-4 py-10 sm:px-8 sm:py-14 lg:px-12">
-      <Button type="button" variant="ghost" className="-ms-3 mb-4" disabled={placing}
+      <Button type="button" variant="ghost" className="-ms-3 mb-4" disabled={placing || awaitingPayment}
         leftIcon={<ArrowLeft aria-hidden="true" className="size-4 rtl:rotate-180" />} onClick={onBackToCart}>
         Back to cart
       </Button>
@@ -88,12 +165,25 @@ export function ShopCheckoutPage({ shopCart, onBackToCart, onSignIn }: ShopCheck
 
       {receipt ? (
         <div className={`${cardClass} mt-7 max-w-xl`} role="status">
-          <CheckCircle2 aria-hidden="true" className="mb-3 size-8 text-emerald-600 dark:text-emerald-300" />
-          <h2 className="font-heading text-2xl font-bold">Order placed</h2>
+          {awaitingPayment ? <Clock aria-hidden="true" className="mb-3 size-8 text-amber-600 dark:text-amber-300" />
+            : receipt.walletPayment === 'Rejected' ? <AlertCircle aria-hidden="true" className="mb-3 size-8 text-rose-600 dark:text-rose-300" />
+            : <CheckCircle2 aria-hidden="true" className="mb-3 size-8 text-emerald-600 dark:text-emerald-300" />}
+          <h2 className="font-heading text-2xl font-bold">{receipt.walletPayment === 'Paid' ? 'Payment confirmed' : receipt.walletPayment === 'Rejected' ? 'Payment unsuccessful' : awaitingPayment ? 'Waiting for payment confirmation' : 'Order placed'}</h2>
           <p className="mt-2">Order #{receipt.id.slice(0, 8).toUpperCase()} · {formatPrice.format(receipt.total)}</p>
           <p className="mt-2 text-sm text-[#5F667A] dark:text-[#AEB4C7]">
-            {receipt.status === 'Pending' ? 'Payment pending. You have not been charged.' : `Order status: ${receipt.status}.`}
+            {receipt.walletPayment === 'AwaitingApproval' ? 'Approve the AW Ali Company payment request on your phone. This page will update automatically.'
+              : receipt.walletPayment === 'VerificationPending' ? 'WaafiPay has not confirmed the result yet. Check your mobile wallet messages and wait for confirmation before trying again.'
+              : receipt.walletPayment === 'Rejected' ? 'WaafiPay reported an unsuccessful payment. Your order was cancelled and you can try again.'
+              : receipt.walletPayment === 'Paid' ? 'Your order is completed. A receipt will be sent to your email.'
+              : receipt.status === 'Pending' ? 'Payment pending. You have not been charged.' : `Order status: ${receipt.status}.`}
           </p>
+          {receipt.walletPayment === 'VerificationPending' && <p className="mt-3 break-all text-xs text-[#5F667A] dark:text-[#AEB4C7]">WaafiPay reference: ORDER-{receipt.id}</p>}
+          {receipt.walletPayment === 'Rejected' && <Button className="mt-4" variant="secondary" onClick={() => {
+            request.current = null;
+            savedPayment(storageKey, null);
+            setReceipt(null);
+            retry();
+          }}>Return to checkout</Button>}
         </div>
       ) : cart.size === 0 ? (
         <p role="status" className={`${cardClass} mt-7`}>Your cart is empty.</p>
@@ -138,7 +228,9 @@ export function ShopCheckoutPage({ shopCart, onBackToCart, onSignIn }: ShopCheck
                   value={billing.phone} onChange={event => setBilling(previous => ({ ...previous, phone: event.target.value }))} />
               </fieldset>
               <p className="mt-4 rounded-lg border border-[#E2E6EF] p-3 text-sm leading-relaxed text-[#5F667A] dark:border-[#343B6A] dark:text-[#AEB4C7]">
-                Your order will be saved as pending payment. No money is collected at checkout.
+                {requiresPayment
+                  ? `After placing the order, approve the ${billing.provider} payment request from AW Ali Company on your phone.`
+                  : 'Your order will be saved as pending payment. No money is collected at checkout.'}
               </p>
             </section>
           </div>
@@ -178,8 +270,8 @@ export function ShopCheckoutPage({ shopCart, onBackToCart, onSignIn }: ShopCheck
             )}
             {error && <p role="alert" className="mb-3 text-sm text-rose-700 dark:text-rose-300">{error}</p>}
             {user ? (
-              <Button type="submit" variant="accent" size="lg" className="w-full" disabled={!canPlace} isLoading={placing}>
-                Place order
+              <Button type="submit" variant="accent" size="lg" className="w-full" disabled={!canPlace || checkingPayment} isLoading={placing}>
+                {placing && requiresPayment ? 'Check your phone…' : 'Place order'}
               </Button>
             ) : (
               <Button type="button" variant="accent" size="lg" className="w-full" onClick={onSignIn}>Sign in to place order</Button>

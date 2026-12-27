@@ -5,11 +5,15 @@ import { mobileMoneyProviders, shoppingPaymentStatuses, type ShopCheckoutDetails
 import { asyncHandler } from '../middleware/asyncHandler.ts';
 import { authMiddleware, AuthenticatedRequest } from '../middleware/authMiddleware.ts';
 import { isSingleEmail } from '../services/transactionalEmail.ts';
+import { COMPANY_BUSINESS_ID, getLivePaymentCredentials, paymentKeyScope } from '../../DataBase/paymentGateways.ts';
+import { decryptPaymentKey, paymentsReady } from '../services/paymentSecrets.ts';
+import { normalizeWaafiWalletNumber, waafiPurchase } from '../services/waafi.ts';
 
 export const shoppingOrderRouter = Router();
 export const shopCheckoutRouter = Router();
 export const shoppingOrderActivityRouter = Router();
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
+const walletUnavailable = 'Mobile money payments are unavailable right now. Please try again later.';
 
 shoppingOrderActivityRouter.get('/notifications', authMiddleware, asyncHandler(async (req: AuthenticatedRequest, res) => {
   res.set('Cache-Control', 'no-store');
@@ -45,8 +49,13 @@ shoppingOrderActivityRouter.put('/billing/:id/status', authMiddleware, asyncHand
   }
   const status = shoppingPaymentStatuses.find(value => value === req.body?.status);
   if (!status || !uuid.test(req.params.id)) return res.status(400).json({ error: 'Choose a valid transaction and payment status.' });
-  if (!await shoppingOrders.recordPaymentStatus(req.params.id, status)) return res.status(404).json({ error: 'Transaction not found.' });
-  return res.sendStatus(204);
+  try {
+    if (!await shoppingOrders.recordPaymentStatus(req.params.id, status)) return res.status(404).json({ error: 'Transaction not found.' });
+    return res.sendStatus(204);
+  } catch (error) {
+    if (error instanceof ShoppingOrderError) return res.status(409).json({ error: error.message });
+    throw error;
+  }
 }));
 
 shoppingOrderRouter.use(authMiddleware);
@@ -91,19 +100,64 @@ function parseCheckoutDetails(value: unknown): ShopCheckoutDetails | null {
   return { country: country.trim(), city: city.trim(), provider: mobileProvider, phone: phone.trim() };
 }
 
-shopCheckoutRouter.post('/', authMiddleware, asyncHandler(async (req: AuthenticatedRequest, res) => {
+shopCheckoutRouter.use(authMiddleware, (_req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  next();
+});
+
+shopCheckoutRouter.get('/wallet-payment', asyncHandler(async (req: AuthenticatedRequest, res) => {
+  const id = req.query.order;
+  if (id !== undefined && (typeof id !== 'string' || !uuid.test(id))) return res.status(400).json({ error: 'Invalid order reference.' });
+  return res.json(await shoppingOrders.getWalletCheckout(req.user!.id, id));
+}));
+
+shopCheckoutRouter.post('/', asyncHandler(async (req: AuthenticatedRequest, res) => {
   const input = parseOrder({ ...req.body, customerEmail: req.user!.email });
   const billing = parseCheckoutDetails(req.body?.billing);
   const expectedTotalCents = req.body?.expectedTotalCents;
   if (!input || !billing || !Number.isSafeInteger(expectedTotalCents) || expectedTotalCents < 0 || expectedTotalCents > 999_999_999_999) {
     return res.status(400).json({ error: 'Check the billing information, mobile money number, and your cart.' });
   }
+  const userId = req.user!.id;
   try {
-    const order = await shoppingOrders.create(input, req.user!.id, { billing, expectedTotalCents });
+    if (expectedTotalCents > 0) {
+      const number = normalizeWaafiWalletNumber(billing.phone, billing.provider);
+      if (!number) return res.status(400).json({ error: `Enter a valid ${billing.provider} mobile money number.` });
+      billing.phone = number;
+      const existing = await shoppingOrders.getWalletCheckout(userId, input.id);
+      if (existing) return res.json(existing);
+      const active = await shoppingOrders.getWalletCheckout(userId);
+      if (active) return res.json(active);
+
+      const gateway = await getLivePaymentCredentials(COMPANY_BUSINESS_ID);
+      if (!gateway || !paymentsReady() || !process.env.WAAFIPAY_WEBHOOK_SECRET?.trim()) {
+        return res.status(503).json({ error: walletUnavailable });
+      }
+      let apiKey: string;
+      try {
+        apiKey = decryptPaymentKey(gateway.encryptedApiKey, paymentKeyScope(COMPANY_BUSINESS_ID));
+      } catch {
+        return res.status(503).json({ error: walletUnavailable });
+      }
+      const { order, created } = await shoppingOrders.create(input, userId, {
+        billing, expectedTotalCents, waafiMerchantUid: gateway.merchantUid,
+      });
+      if (created) {
+        const result = await waafiPurchase({ merchantUid: gateway.merchantUid, apiUserId: gateway.apiUserId, apiKey, isLive: true },
+          number, order.total, `ORDER-${order.id}`);
+        await shoppingOrders.finishWalletCheckout(order.id, gateway.merchantUid, order.total,
+          result.ok ? 'Paid' : result.unknown ? 'Unknown' : 'Rejected', result.transactionId);
+      }
+      const receipt = await shoppingOrders.getWalletCheckout(userId, order.id);
+      if (!receipt) return res.status(409).json({ error: 'This order reference has already been used.' });
+      return res.status(created ? 201 : 200).json(receipt);
+    }
+    const { order } = await shoppingOrders.create(input, userId, { billing, expectedTotalCents });
     return res.status(201).json({ id: order.id, status: order.status, total: order.total });
   } catch (error) {
     if (error instanceof ShoppingOrderError) return res.status(409).json({ error: error.message });
-    throw error;
+    console.error('[Checkout] Could not finalize the order.');
+    return res.status(500).json({ error: 'We could not confirm the order. Check the payment status before trying again.' });
   }
 }));
 
@@ -118,7 +172,8 @@ shoppingOrderRouter.post('/', asyncHandler(async (req: AuthenticatedRequest, res
   const input = parseOrder(req.body);
   if (!input) return res.status(400).json({ error: 'Enter the customer name and a valid email address, then select up to 50 different products with valid quantities.' });
   try {
-    return res.status(201).json(await shoppingOrders.create(input, req.user!.id));
+    const { order } = await shoppingOrders.create(input, req.user!.id);
+    return res.status(201).json(order);
   } catch (error) {
     if (error instanceof ShoppingOrderError) return res.status(409).json({ error: error.message });
     throw error;

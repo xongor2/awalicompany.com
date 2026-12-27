@@ -384,6 +384,7 @@ export interface ShoppingBillingTransaction {
   date: string;
   status: ShoppingPaymentStatus;
   amount: number;
+  waafiReference?: string;
 }
 
 export type PaymentGateway =
@@ -441,6 +442,10 @@ export interface ShopCheckoutDetails {
 export interface ShopCheckoutInput extends Omit<ShoppingOrderInput, 'customerEmail'> {
   billing: ShopCheckoutDetails;
   expectedTotalCents: number;
+}
+
+export interface ShopCheckoutReceipt extends Pick<ShoppingOrder, 'id' | 'status' | 'total'> {
+  walletPayment?: 'AwaitingApproval' | 'VerificationPending' | 'Paid' | 'Rejected';
 }
 
 export interface ShoppingOrder {

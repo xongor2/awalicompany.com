@@ -1,6 +1,6 @@
 import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
 import { getMySQLPool, query } from './mysql.ts';
-import type { ShopCheckoutDetails, ShoppingBillingTransaction, ShoppingOrder, ShoppingOrderDetails, ShoppingOrderInput, ShoppingOrdersData, ShoppingOrderStatus, ShoppingPaymentStatus } from './models.ts';
+import type { ShopCheckoutDetails, ShopCheckoutReceipt, ShoppingBillingTransaction, ShoppingOrder, ShoppingOrderDetails, ShoppingOrderInput, ShoppingOrdersData, ShoppingOrderStatus, ShoppingPaymentStatus } from './models.ts';
 
 interface OrderRow extends RowDataPacket {
   id: string;
@@ -28,10 +28,40 @@ interface ItemRow extends RowDataPacket {
   quantity: number;
 }
 
+interface WalletPaymentRow extends RowDataPacket {
+  merchant_uid: string;
+  state: 'Processing' | 'Unknown' | 'Paid' | 'Rejected';
+  provider_transaction_id: string | null;
+  created_at: Date;
+}
+
 const MAX_TOTAL_CENTS = 999_999_999_999n;
 const MAX_STOCK = 4294967295;
 
 export class ShoppingOrderError extends Error {}
+
+async function restoreOrderStock(connection: PoolConnection, id: string) {
+  const [items] = await connection.execute<ItemRow[]>('SELECT * FROM shopping_order_items WHERE order_id = ? ORDER BY product_id', [id]);
+  for (const item of items) {
+    const [[product]] = await connection.execute<ProductRow[]>(
+      'SELECT stock_quantity FROM shopping_products WHERE id = ? FOR UPDATE', [item.product_id]);
+    if (product.stock_quantity + item.quantity > MAX_STOCK) throw new ShoppingOrderError('Restoring this order would exceed the stock limit.');
+    await connection.execute('UPDATE shopping_products SET stock_quantity = stock_quantity + ? WHERE id = ?', [item.quantity, item.product_id]);
+  }
+}
+
+async function queueCompletedOrder(connection: PoolConnection, order: OrderRow, paid: boolean) {
+  if (!order.customer_email) return;
+  await connection.execute('INSERT INTO shopping_order_emails (order_id, order_status) VALUES (?, ?)', [order.id, paid ? 'Paid' : 'Completed']);
+  await connection.execute(`INSERT INTO shopping_order_notifications (order_id, user_id, event_type)
+    SELECT ?, id, 'OrderCompleted' FROM users WHERE CASE WHEN ? THEN id = ? ELSE email = ? END`,
+  [order.id, order.checkout_details !== null, order.created_by_user_id, order.customer_email]);
+}
+
+async function checkManualChange(connection: PoolConnection, id: string) {
+  const [[payment]] = await connection.execute<WalletPaymentRow[]>('SELECT state FROM shopping_wallet_payments WHERE order_id = ?', [id]);
+  if (payment) throw new ShoppingOrderError('WaafiPay controls this order’s payment status. Check the transaction in WaafiPay.');
+}
 
 const toOrder = (row: OrderRow): ShoppingOrder => ({
   id: row.id,
@@ -78,18 +108,59 @@ interface BillingRow extends RowDataPacket {
   created_at: Date;
   payment_status: ShoppingPaymentStatus;
   total: string;
+  wallet_order_id: string | null;
 }
 
 export const shoppingOrders = {
   getDetails,
 
+  async getWalletCheckout(userId: string, id?: string): Promise<ShopCheckoutReceipt | null> {
+    const [row] = await query<(RowDataPacket & { id: string; status: ShoppingOrderStatus; total: string; state: WalletPaymentRow['state']; elapsed: number })[]>(
+      `SELECT orders.id, orders.status, orders.total, payment.state, TIMESTAMPDIFF(SECOND, payment.created_at, NOW(3)) AS elapsed
+      FROM shopping_wallet_payments payment JOIN shopping_orders orders ON orders.id = payment.order_id
+      WHERE orders.created_by_user_id = ? AND ${id ? 'payment.order_id = ?' : 'payment.active_customer_id = ?'}`, [userId, id ?? userId]);
+    if (!row) return null;
+    const walletPayment = row.state === 'Processing' ? (row.elapsed < 65 ? 'AwaitingApproval' : 'VerificationPending')
+      : row.state === 'Unknown' ? 'VerificationPending' : row.state;
+    return { id: row.id, status: row.status, total: Number(row.total), walletPayment };
+  },
+
+  async finishWalletCheckout(id: string, merchantUid: string, amount: number, outcome: 'Unknown' | 'Paid' | 'Rejected', providerId?: string | null): Promise<boolean> {
+    return transaction(async connection => {
+      const [[order]] = await connection.execute<OrderRow[]>('SELECT * FROM shopping_orders WHERE id = ? FOR UPDATE', [id]);
+      if (!order || Number(order.total) !== amount) return false;
+      const [[payment]] = await connection.execute<WalletPaymentRow[]>('SELECT * FROM shopping_wallet_payments WHERE order_id = ? FOR UPDATE', [id]);
+      if (!payment || payment.merchant_uid !== merchantUid) return false;
+      if (payment.state === 'Paid' || payment.state === 'Rejected') {
+        return payment.state === outcome && (outcome !== 'Paid' || providerId === payment.provider_transaction_id);
+      }
+      if (outcome === 'Unknown') {
+        await connection.execute("UPDATE shopping_wallet_payments SET state = 'Unknown' WHERE order_id = ?", [id]);
+        return true;
+      }
+      if (outcome === 'Paid' && !providerId) return false;
+      await connection.execute('UPDATE shopping_wallet_payments SET state = ?, provider_transaction_id = ?, active_customer_id = NULL WHERE order_id = ?',
+        [outcome, outcome === 'Paid' ? providerId ?? null : null, id]);
+      if (outcome === 'Paid') {
+        await connection.execute("UPDATE shopping_orders SET status = 'Completed', payment_status = 'Paid', paid_at = NOW(3) WHERE id = ?", [id]);
+        await queueCompletedOrder(connection, order, true);
+      } else {
+        await restoreOrderStock(connection, id);
+        await connection.execute("UPDATE shopping_orders SET status = 'Cancelled', payment_status = 'Rejected' WHERE id = ?", [id]);
+      }
+      return true;
+    });
+  },
+
   async listBillingTransactions(customerId?: string): Promise<ShoppingBillingTransaction[]> {
-    const rows = await query<BillingRow[]>(`SELECT id, created_at, total,
+    const rows = await query<BillingRow[]>(`SELECT shopping_orders.id, shopping_orders.created_at, total, payment.order_id AS wallet_order_id,
       COALESCE(payment_status, CASE WHEN status = 'Cancelled' THEN 'Rejected' ELSE 'Pending' END) AS payment_status
-      FROM shopping_orders
+      FROM shopping_orders LEFT JOIN shopping_wallet_payments payment ON payment.order_id = shopping_orders.id
       ${customerId === undefined ? '' : 'WHERE checkout_details IS NOT NULL AND created_by_user_id = ?'}
-      ORDER BY created_at DESC, id DESC`, customerId === undefined ? [] : [customerId]);
-    return rows.map(row => ({ id: row.id, date: row.created_at.toISOString(), status: row.payment_status, amount: Number(row.total) }));
+      ORDER BY shopping_orders.created_at DESC, shopping_orders.id DESC`, customerId === undefined ? [] : [customerId]);
+    return rows.map(row => ({ id: row.id, date: row.created_at.toISOString(), status: row.payment_status, amount: Number(row.total),
+      ...(row.wallet_order_id ? { waafiReference: `ORDER-${row.wallet_order_id}` } : {}),
+    }));
   },
 
   async recordPaymentStatus(id: string, status: ShoppingPaymentStatus): Promise<boolean> {
@@ -97,6 +168,7 @@ export const shoppingOrders = {
       const [[order]] = await connection.execute<OrderRow[]>('SELECT * FROM shopping_orders WHERE id = ? FOR UPDATE', [id]);
       if (!order) return false;
       if (order.payment_status === status) return true;
+      await checkManualChange(connection, id);
 
       if (status === 'Paid') {
         await connection.execute('UPDATE shopping_orders SET payment_status = ?, paid_at = COALESCE(paid_at, NOW(3)) WHERE id = ?', [status, id]);
@@ -130,12 +202,14 @@ export const shoppingOrders = {
   async create(
     input: ShoppingOrderInput,
     userId: string,
-    checkout?: { billing: ShopCheckoutDetails; expectedTotalCents: number },
-  ): Promise<ShoppingOrderDetails> {
+    checkout?: { billing: ShopCheckoutDetails; expectedTotalCents: number; waafiMerchantUid?: string },
+  ): Promise<{ order: ShoppingOrderDetails; created: boolean }> {
     try {
       await transaction(async connection => {
         await connection.execute('INSERT INTO shopping_orders (id, customer_name, customer_email, created_by_user_id, checkout_details) VALUES (?, ?, ?, ?, ?)',
           [input.id, input.customerName, input.customerEmail, userId, checkout ? JSON.stringify(checkout.billing) : null]);
+        if (checkout?.waafiMerchantUid) await connection.execute('INSERT INTO shopping_wallet_payments (order_id, active_customer_id, merchant_uid) VALUES (?, ?, ?)',
+          [input.id, userId, checkout.waafiMerchantUid]);
 
         let totalCents = 0n;
         const sortedItems = [...input.items].sort((a, b) => a.productId.localeCompare(b.productId));
@@ -159,13 +233,16 @@ export const shoppingOrders = {
         }
         await connection.execute('UPDATE shopping_orders SET total = ? WHERE id = ?',
           [(Number(totalCents) / 100).toFixed(2), input.id]);
-        await connection.execute("INSERT INTO shopping_order_emails (order_id, order_status) VALUES (?, 'Pending')", [input.id]);
+        if (!checkout?.waafiMerchantUid) await connection.execute("INSERT INTO shopping_order_emails (order_id, order_status) VALUES (?, 'Pending')", [input.id]);
         await connection.execute(`INSERT INTO shopping_order_notifications (order_id, user_id, event_type)
           SELECT ?, id, 'OrderPlaced' FROM users WHERE role = 'Admin' AND status = 'Active'`, [input.id]);
       });
     } catch (error) {
       if (typeof error !== 'object' || error === null || !('code' in error) || error.code !== 'ER_DUP_ENTRY') throw error;
       const [existing] = await query<OrderRow[]>('SELECT * FROM shopping_orders WHERE id = ? AND created_by_user_id = ?', [input.id, userId]);
+      if (!existing && checkout?.waafiMerchantUid && await shoppingOrders.getWalletCheckout(userId)) {
+        throw new ShoppingOrderError('You already have a mobile money payment awaiting verification. Check that payment before placing another order.');
+      }
       const saved = existing && await getDetails(input.id);
       const submitted = new Map(input.items.map(item => [item.productId, item.quantity]));
       if (!saved || saved.customerName !== input.customerName || saved.customerEmail !== input.customerEmail || saved.items.length !== submitted.size ||
@@ -176,9 +253,9 @@ export const shoppingOrders = {
           saved.checkout.phone !== checkout.billing.phone || Math.round(saved.total * 100) !== checkout.expectedTotalCents))) {
         throw new ShoppingOrderError('This order reference has already been used. Close the form and start a new order.');
       }
-      return saved;
+      return { order: saved, created: false };
     }
-    return (await getDetails(input.id))!;
+    return { order: (await getDetails(input.id))!, created: true };
   },
 
   async setStatus(id: string, status: Exclude<ShoppingOrderStatus, 'Pending'>): Promise<ShoppingOrderDetails | null> {
@@ -187,25 +264,13 @@ export const shoppingOrders = {
       if (!order) return false;
       if (order.status === status) return true;
       if (order.status !== 'Pending') throw new ShoppingOrderError('Only pending orders can change status.');
+      await checkManualChange(connection, id);
 
       if (status === 'Cancelled') {
-        const [items] = await connection.execute<ItemRow[]>('SELECT * FROM shopping_order_items WHERE order_id = ?', [id]);
-        items.sort((a, b) => a.product_id.localeCompare(b.product_id));
-        for (const item of items) {
-          const [[product]] = await connection.execute<ProductRow[]>(
-            'SELECT stock_quantity FROM shopping_products WHERE id = ? FOR UPDATE', [item.product_id]);
-          if (product.stock_quantity + item.quantity > MAX_STOCK) throw new ShoppingOrderError('Restoring this order would exceed the stock limit.');
-          await connection.execute('UPDATE shopping_products SET stock_quantity = stock_quantity + ? WHERE id = ?', [item.quantity, item.product_id]);
-        }
+        await restoreOrderStock(connection, id);
       }
       await connection.execute('UPDATE shopping_orders SET status = ? WHERE id = ?', [status, id]);
-      if (status === 'Completed' && order.customer_email) {
-        await connection.execute("INSERT INTO shopping_order_emails (order_id, order_status) VALUES (?, 'Completed')", [id]);
-        await connection.execute(`INSERT INTO shopping_order_notifications (order_id, user_id, event_type)
-          SELECT ?, id, 'OrderCompleted' FROM users
-          WHERE CASE WHEN ? THEN id = ? ELSE email = ? END`,
-        [id, order.checkout_details !== null, order.created_by_user_id, order.customer_email]);
-      }
+      if (status === 'Completed') await queueCompletedOrder(connection, order, false);
       return true;
     });
     return found ? getDetails(id) : null;
