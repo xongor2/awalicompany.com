@@ -180,11 +180,12 @@ shoppingOrderRouter.post('/', asyncHandler(async (req: AuthenticatedRequest, res
   }
 }));
 
-shoppingOrderRouter.put('/:id/status', asyncHandler(async (req, res) => {
+shoppingOrderRouter.put('/:id/status', asyncHandler(async (req: AuthenticatedRequest, res) => {
   const status = req.body?.status;
   if (status !== 'Completed' && status !== 'Cancelled') return res.status(400).json({ error: 'Choose a valid order status.' });
   try {
-    const order = await shoppingOrders.setStatus(req.params.id, status);
+    const verifiedNotCharged = req.user?.role === 'Admin' && req.body?.verifiedNotCharged === true;
+    const order = await shoppingOrders.setStatus(req.params.id, status, verifiedNotCharged);
     return order ? res.json(order) : res.status(404).json({ error: 'Order not found.' });
   } catch (error) {
     if (error instanceof ShoppingOrderError) return res.status(409).json({ error: error.message });

@@ -171,9 +171,9 @@ export function ShopCheckoutPage({ shopCart, onBackToCart, onSignIn }: ShopCheck
           <h2 className="font-heading text-2xl font-bold">{receipt.walletPayment === 'Paid' ? 'Payment confirmed' : receipt.walletPayment === 'Rejected' ? 'Payment unsuccessful' : awaitingPayment ? 'Waiting for payment confirmation' : 'Order placed'}</h2>
           <p className="mt-2">Order #{receipt.id.slice(0, 8).toUpperCase()} · {formatPrice.format(receipt.total)}</p>
           <p className="mt-2 text-sm text-[#5F667A] dark:text-[#AEB4C7]">
-            {receipt.walletPayment === 'AwaitingApproval' ? 'Approve the AW Ali Company payment request on your phone. This page will update automatically.'
-              : receipt.walletPayment === 'VerificationPending' ? 'WaafiPay has not confirmed the result yet. Check your mobile wallet messages and wait for confirmation before trying again.'
-              : receipt.walletPayment === 'Rejected' ? 'WaafiPay reported an unsuccessful payment. Your order was cancelled and you can try again.'
+            {receipt.walletPayment === 'AwaitingApproval' ? 'Open the payment prompt from your mobile money provider on your phone. Check the amount and enter your wallet PIN there to approve the payment.'
+              : receipt.walletPayment === 'VerificationPending' ? 'We’re still waiting for the payment result. Check your mobile wallet for a payment prompt or debit before trying again.'
+              : receipt.walletPayment === 'Rejected' ? 'Your payment was unsuccessful and the order was cancelled. You can try again.'
               : receipt.walletPayment === 'Paid' ? 'Your order is completed. A receipt will be sent to your email.'
               : receipt.status === 'Pending' ? 'Payment pending. You have not been charged.' : `Order status: ${receipt.status}.`}
           </p>
@@ -229,7 +229,7 @@ export function ShopCheckoutPage({ shopCart, onBackToCart, onSignIn }: ShopCheck
               </fieldset>
               <p className="mt-4 rounded-lg border border-[#E2E6EF] p-3 text-sm leading-relaxed text-[#5F667A] dark:border-[#343B6A] dark:text-[#AEB4C7]">
                 {requiresPayment
-                  ? `After placing the order, approve the ${billing.provider} payment request from AW Ali Company on your phone.`
+                  ? `When the ${billing.provider} payment prompt appears on your phone, check the amount and enter your ${billing.provider} PIN there to approve the payment.`
                   : 'Your order will be saved as pending payment. No money is collected at checkout.'}
               </p>
             </section>

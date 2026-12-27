@@ -262,11 +262,22 @@ test('checkout uses one WaafiPay gateway for EVC Plus, ZAAD and Sahal', async ()
     expectedAccount = '252901234567';
     const unconfirmed = order('Sahal', '0901234567');
     assert.equal((await (await submit(unconfirmed)).json()).walletPayment, 'VerificationPending');
-    assert.deepEqual((await orderDetails(unconfirmed.id)).waafiPayment, { reference: `ORDER-${unconfirmed.id}`, status: 'Pending' });
+    assert.deepEqual((await orderDetails(unconfirmed.id)).waafiPayment, {
+      reference: `ORDER-${unconfirmed.id}`, status: 'Pending', canCancelAfterVerification: true,
+    });
     assert.equal((await request(`/shopping/orders/${unconfirmed.id}/status`, 'PUT', admin, { status: 'Completed' })).status, 409);
     assert.equal((await (await submit(order())).json()).id, unconfirmed.id);
     assert.equal((await status(unconfirmed.id)).walletPayment, 'VerificationPending');
     assert.equal(await stock(), 4);
+    const cancel = (id: string, verifiedNotCharged: boolean) =>
+      request(`/shopping/orders/${id}/status`, 'PUT', admin, { status: 'Cancelled', verifiedNotCharged });
+    assert.equal((await cancel(first.id, true)).status, 409);
+    assert.equal((await cancel(unconfirmed.id, false)).status, 409);
+    const cancellations = await Promise.all([cancel(unconfirmed.id, true), cancel(unconfirmed.id, true)]);
+    for (const result of cancellations) assert.equal(result.status, 200);
+    assert.equal((await status(unconfirmed.id)).walletPayment, 'Rejected');
+    assert.equal(await (await request('/shop/checkout/wallet-payment', 'GET', buyer)).json(), null);
+    assert.equal(await stock(), 5);
     await query('UPDATE shopping_products SET price = 0 WHERE id = ?', [productId]);
     const free = await (await submit({ ...order('ZAAD', '0631234567'), expectedTotalCents: 0 })).json();
     assert.equal(free.status, 'Pending');

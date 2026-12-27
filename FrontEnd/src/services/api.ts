@@ -166,9 +166,9 @@ export const api = {
     return handleResponse(res);
   },
 
-  async updateShoppingOrderStatus(id: string, status: Exclude<ShoppingOrderStatus, 'Pending'>): Promise<ShoppingOrderDetails> {
+  async updateShoppingOrderStatus(id: string, status: Exclude<ShoppingOrderStatus, 'Pending'>, verifiedNotCharged = false): Promise<ShoppingOrderDetails> {
     const res = await fetch(`${API_BASE}/shopping/orders/${encodeURIComponent(id)}/status`, {
-      method: 'PUT', headers: getAuthHeaders(), body: JSON.stringify({ status }),
+      method: 'PUT', headers: getAuthHeaders(), body: JSON.stringify({ status, verifiedNotCharged }),
     });
     return handleResponse(res);
   },
