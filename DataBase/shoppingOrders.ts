@@ -87,13 +87,17 @@ async function transaction<T>(operation: (connection: PoolConnection) => Promise
 }
 
 async function getDetails(id: string): Promise<ShoppingOrderDetails | null> {
-  const [row] = await query<OrderRow[]>('SELECT * FROM shopping_orders WHERE id = ?', [id]);
+  const [row] = await query<(OrderRow & { wallet_order_id: string | null })[]>(`
+    SELECT orders.*, payment.order_id AS wallet_order_id
+    FROM shopping_orders orders LEFT JOIN shopping_wallet_payments payment ON payment.order_id = orders.id
+    WHERE orders.id = ?`, [id]);
   if (!row) return null;
   const items = await query<ItemRow[]>('SELECT * FROM shopping_order_items WHERE order_id = ? ORDER BY product_name, product_id', [id]);
   return {
     ...toOrder(row),
     customerEmail: row.customer_email,
     checkout: typeof row.checkout_details === 'string' ? JSON.parse(row.checkout_details) : row.checkout_details ?? undefined,
+    ...(row.wallet_order_id ? { waafiPayment: { reference: `ORDER-${row.id}`, status: row.payment_status ?? 'Pending' } } : {}),
     items: items.map(item => ({
       productId: item.product_id, productName: item.product_name, unitPrice: Number(item.unit_price), quantity: item.quantity,
     })),

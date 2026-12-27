@@ -100,7 +100,9 @@ export function OrdersPage() {
     setError('');
     setSaving(true);
     try {
-      setDetails(await api.getShoppingOrder(id));
+      const current = await api.getShoppingOrder(id);
+      setDetails(current);
+      if (details?.id === id && details.status !== current.status) reload();
     } catch (error) {
       setError(errorMessage(error));
     } finally {
@@ -109,7 +111,7 @@ export function OrdersPage() {
   }
 
   async function applyStatus() {
-    if (!details || !action) return;
+    if (!details || details.waafiPayment || !action) return;
     setError('');
     setSaving(true);
     try {
@@ -230,7 +232,19 @@ export function OrdersPage() {
             </li>)}
           </ul>
           <p className="text-right font-semibold">Total {money.format(details.total)}</p>
-          {details.status === 'Pending' && <div className="flex flex-wrap items-center justify-end gap-2">
+          {details.waafiPayment && (
+            <section aria-label="WaafiPay payment" className="space-y-2 rounded-lg border border-[#D9DDE8] p-3 text-sm dark:border-[#252B5C]">
+              <p className="font-semibold">WaafiPay payment · {details.waafiPayment.status}</p>
+              <p className="break-all">Reference {details.waafiPayment.reference}</p>
+              {details.waafiPayment.status === 'Pending' && (
+                <>
+                  <p className="text-[#5F667A] dark:text-[#AEB4C7]">Check this reference in WaafiPay. The order will complete when payment is confirmed.</p>
+                  <Button type="button" size="sm" variant="secondary" disabled={saving} onClick={() => viewOrder(details.id)}>Refresh status</Button>
+                </>
+              )}
+            </section>
+          )}
+          {details.status === 'Pending' && !details.waafiPayment && <div className="flex flex-wrap items-center justify-end gap-2">
             {action ? <>
               <p className="mr-auto text-sm">{action === 'Cancelled' ? 'Cancel this order and return its items to stock?' : 'Mark this order as completed?'}</p>
               <Button type="button" variant="secondary" onClick={() => setAction(undefined)} disabled={saving}>Back</Button>
